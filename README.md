@@ -1,6 +1,6 @@
 # VibeCodeStore
 
-Browse trending GitHub repos and download them in one click. Tabs: trending AI tools, all trending, vibecoded.
+Browse trending GitHub repos and download them in one click. One list, AI tools and everything else, sorted into categories.
 Repos with a release installer get a direct download; the rest offer the source ZIP.
 
 ## Go live

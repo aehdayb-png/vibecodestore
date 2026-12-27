@@ -24,24 +24,19 @@ class CrawlTest(unittest.TestCase):
         app = crawl.to_app(REPO, None)
         self.assertEqual(app["downloads"], [])
         self.assertEqual(app["source"], "https://github.com/a/b/archive/HEAD.zip")
-        self.assertFalse(app["trending"])
 
     def test_web_and_download(self):
         release = {"assets": [{"name": "x.msi", "size": 1, "browser_download_url": "https://x/x.msi", "download_count": 0}]}
         app = crawl.to_app({**REPO, "homepage": "https://demo.example"}, release, {"week": 9})
         self.assertEqual(app["web"], "https://demo.example")
         self.assertEqual(app["downloads"][0]["platform"], "Windows")
-        self.assertEqual((app["week"], app["trending"]), (9, True))
+        self.assertEqual(app["week"], 9)
 
     def test_parse_trending(self):
         html = """<article class="Box-row"><a href="/login?x=1">Star</a><h2 class="h3">
           <a data-x="y" href="/own.er/re-po">own.er / re-po</a></h2><span> 1,234 stars this week</span></article>"""
         self.assertEqual(crawl.parse_trending(html), {"own.er/re-po": 1234})
         self.assertEqual(crawl.parse_trending("<html>blocked</html>"), {})
-
-    def test_is_ai(self):
-        self.assertTrue(crawl.is_ai({"name": "x", "topics": ["ai-agent"]}))
-        self.assertFalse(crawl.is_ai({"name": "maintain", "description": "Mail server"}))
 
     def test_categories(self):
         cases = {"A music player": "Music & Audio", "Simple VPN client": "Network & Security",
