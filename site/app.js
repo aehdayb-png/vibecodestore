@@ -17,8 +17,15 @@ const myPlatform = () => {
   return /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "Website" : /Windows/.test(ua) ? "Windows"
     : /Mac/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Website";
 };
-const icon = (a) => el("img", { src: a.icon, alt: "", loading: "lazy", onerror: (e) => { e.target.onerror = null; e.target.src = "icon.svg"; } });
-const stats = (a) => `★ ${a.stars.toLocaleString("en")}` + (a.week ? ` · +${a.week.toLocaleString("en")} this week` : a.today ? ` · +${a.today.toLocaleString("en")} today` : "");
+// Owner's picture; if it cannot load, a coloured tile with the app's first letter.
+function letterIcon(name) {
+  const hue = [...name].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 0);
+  const letter = (name.match(/[\p{L}\p{N}]/u) || ["?"])[0].toUpperCase();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="hsl(${hue},55%,42%)"/>` +
+    `<text x="32" y="43" font-family="sans-serif" font-size="32" font-weight="700" text-anchor="middle" fill="#fff">${letter}</text></svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+const icon = (a) => el("img", { src: a.icon, alt: "", loading: "lazy", onerror: (e) => { e.target.onerror = null; e.target.src = letterIcon(a.name); } });
 const size = (n) => (n / 1048576).toFixed(1) + " MB";
 
 const badge = (a) => (a.downloads.length ? [...new Set(a.downloads.map((d) => d.platform))].join(", ") : "Source only");
