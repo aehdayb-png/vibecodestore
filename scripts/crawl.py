@@ -1,4 +1,4 @@
-"""Build site/catalog.json: GitHub trending repos, with direct download links."""
+"""Build site/catalog.json: GitHub trending and socially shared repos, with direct download links."""
 import base64
 import datetime as dt
 import json
@@ -12,7 +12,9 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = "https://api.github.com"
-TRENDING_LANGUAGES = ["", "python", "typescript", "javascript", "rust", "go"]
+TRENDING_LANGUAGES = ["", "python", "typescript", "javascript", "rust", "go", "c++", "c%23", "java", "kotlin", "swift"]
+MAX_APPS = 300  # up to 3 API calls each; the Actions token allows 1000 per hour
+MIN_ON_RATE_LIMIT = 150
 PLATFORMS = {".exe": "Windows", ".msi": "Windows", ".apk": "Android", ".dmg": "macOS",
              ".appimage": "Linux", ".deb": "Linux", ".rpm": "Linux"}
 ZIP_HINTS = {"windows": "Windows", "win64": "Windows", "win32": "Windows",
@@ -91,7 +93,7 @@ def parse_trending(html):
     found = {}
     for article in re.findall(r"<article\b.*?</article>", html, re.S):
         name = re.search(r'<h2\b.*?href="/([\w.-]+/[\w.-]+)"', article, re.S)
-        gained = re.search(r"([\d,]+)\s+stars\s+(?:today|this week)", article)
+        gained = re.search(r"([\d,]+)\s+stars\s+(?:today|this week|this month)", article)
         if name:
             found[name.group(1)] = int(gained.group(1).replace(",", "")) if gained else 0
     return found
@@ -100,7 +102,7 @@ def parse_trending(html):
 def trending():
     """{owner/name: {"today": n, "week": n}}. A failed page is skipped, not fatal."""
     result = {}
-    for since, key in (("daily", "today"), ("weekly", "week")):
+    for since, key in (("daily", "today"), ("weekly", "week"), ("monthly", "month")):
         for language in TRENDING_LANGUAGES:
             url = f"https://github.com/trending/{language}?since={since}"
             try:
@@ -114,6 +116,68 @@ def trending():
                 result.setdefault(full_name, {})[key] = gained
             time.sleep(1)
     return result
+
+
+def repo_from_url(url):
+    """owner/name for a link to a repository front page, else None (issues, files, gists, ...)."""
+    match = re.fullmatch(r"https?://(?:www\.)?github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?(?:[?#].*)?", url or "")
+    if not match or match.group(1).lower() in ("sponsors", "features", "about", "topics", "orgs", "apps", "marketplace", "collections"):
+        return None
+    return f"{match.group(1)}/{match.group(2)}"
+
+
+def fetch_json(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "vibecodestore"})
+    with urllib.request.urlopen(request, timeout=30) as r:
+        return json.load(r)
+
+
+def social(now):
+    """{key: (owner/name, buzz)} for repos people shared this week. A failing source is skipped."""
+    found = {}
+
+    def add(url, source, points, discussion):
+        name = repo_from_url(url)
+        if name and points > (found.get(name.lower(), (None, {"points": -1}))[1]["points"]):
+            found[name.lower()] = (name, {"source": source, "points": points, "url": discussion})
+
+    week_ago = int((now - dt.timedelta(days=7)).timestamp())
+    try:
+        query = urllib.parse.urlencode({"tags": "story", "query": "github.com", "restrictSearchableAttributes": "url",
+                                        "numericFilters": f"created_at_i>{week_ago},points>20", "hitsPerPage": 200})
+        for hit in fetch_json("https://hn.algolia.com/api/v1/search?" + query)["hits"]:
+            add(hit.get("url"), "Hacker News", hit.get("points") or 0, f"https://news.ycombinator.com/item?id={hit['objectID']}")
+    except (OSError, ValueError, KeyError) as e:
+        print(f"Hacker News failed: {e}", file=sys.stderr)
+    hn = len(found)
+    try:
+        for page in ("hottest", "newest"):
+            for story in fetch_json(f"https://lobste.rs/{page}.json"):
+                add(story.get("url"), "Lobsters", story.get("score") or 0, story["comments_url"])
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"Lobsters failed: {e}", file=sys.stderr)
+    print(f"social: {hn} repos from Hacker News, {len(found) - hn} more from Lobsters")
+    return found
+
+
+def previous_shots():
+    """Screenshots found last time, so unchanged repos do not need their README fetched again."""
+    url = os.environ.get("PREVIOUS_CATALOG_URL")
+    if not url:
+        return {}
+    try:
+        return {a["id"].lower(): (a["updated"], a["shot"]) for a in fetch_json(url)["apps"] if "shot" in a}
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"no previous catalog: {e}", file=sys.stderr)
+        return {}
+
+
+def pick(hot, buzz):
+    """Order repos for the size limit: trending today/this week, then social, then this month."""
+    fresh = [k for k, (_, g) in hot.items() if "today" in g or "week" in g or not g]
+    shared = sorted(buzz, key=lambda k: -buzz[k][1]["points"])
+    names = {**{k: v[0] for k, v in buzz.items()}, **{k: v[0] for k, v in hot.items()}}
+    return [(k, names[k]) for k in list(dict.fromkeys(fresh + shared + list(hot)))[:MAX_APPS]]
 
 
 def web_url(repo):
@@ -163,7 +227,7 @@ def to_app(repo, release, gained=None):
     return {
         "id": repo["full_name"], "name": repo["name"], "author": repo["owner"]["login"],
         "icon": repo["owner"]["avatar_url"], "description": repo.get("description") or "",
-        "stars": repo["stargazers_count"], "today": (gained or {}).get("today"), "week": (gained or {}).get("week"),
+        "stars": repo["stargazers_count"], "today": (gained or {}).get("today"), "week": (gained or {}).get("week"), "month": (gained or {}).get("month"),
         "source": repo["html_url"] + "/archive/HEAD.zip",
         "category": category_of(repo), "language": repo.get("language"), "license": (repo.get("license") or {}).get("spdx_id"),
         "updated": repo["pushed_at"], "repo": repo["html_url"], "web": web, "downloads": downloads,
@@ -184,39 +248,52 @@ def main():
     blocked = {n.lower() for n in config.get("exclude", [])}
     overrides = {k.lower(): v for k, v in config.get("categories", {}).items()}
     hot = {k.lower(): (k, v) for k, v in trending().items() if k.lower() not in blocked}
-    repos, gains, backup = {}, {}, not hot
+    repos, backup = {}, not hot
     if backup:
         print("WARNING: no trending data, using recently created popular repos", file=sys.stderr)
         for r in recent_popular(now):
             key = r["full_name"].lower()
             if key not in blocked:
-                repos[key], gains[key] = r, {}
+                repos[key] = r
     for full_name in config.get("include", []):
         hot.setdefault(full_name.lower(), (full_name, {}))
-    for key, (full_name, gained) in hot.items():
-        try:
-            repos[key] = repos.get(key) or get("/repos/" + full_name)
-            gains[key] = gained
-        except urllib.error.HTTPError as e:
-            if e.code not in (404, 451):
-                raise
+    buzz = {k: v for k, v in social(now).items() if k not in blocked}
+    chosen = pick(hot, buzz)
+    chosen += [(k, r["full_name"]) for k, r in repos.items() if k not in dict(chosen)]  # backup list
+    old_shots = previous_shots()
     apps = []
-    for key, repo in repos.items():
-        release = None
+    for key, full_name in chosen:
         try:
-            release = get(f"/repos/{repo['full_name']}/releases/latest")
-        except urllib.error.HTTPError as e:
-            if e.code != 404:  # anything else (rate limit, outage) must fail the build
+            try:
+                repo = repos.get(key) or get("/repos/" + full_name)
+            except urllib.error.HTTPError as e:
+                if e.code in (404, 451):
+                    continue
                 raise
-        app = to_app(repo, release, gains.get(key))
+            release = None
+            try:
+                release = get(f"/repos/{repo['full_name']}/releases/latest")
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+        except urllib.error.HTTPError as e:
+            # Out of API quota: publish what we have if it is a decent size, else keep the old site.
+            if e.code in (403, 429) and len(apps) >= MIN_ON_RATE_LIMIT:
+                print(f"rate limited after {len(apps)} apps", file=sys.stderr)
+                break
+            raise
+        app = to_app(repo, release, hot.get(key, (None, None))[1])
         app["category"] = overrides.get(key, app["category"])
-        app["shot"] = screenshot(repo["full_name"])
+        app["buzz"] = buzz.get(key, (None, None))[1]
+        app["social"] = app["buzz"]["points"] if app["buzz"] else None
+        old = old_shots.get(key)
+        app["shot"] = old[1] if old and old[0] == app["updated"] else screenshot(repo["full_name"])
         apps.append(app)
     if not apps:
         sys.exit("no apps found; keeping the previous deployment")
     with open(os.path.join(ROOT, "site", "catalog.json"), "w") as f:
         json.dump({"generated": now.isoformat(), "backup": backup, "apps": apps}, f)
-    print(f"{len(apps)} apps written, {len(gains)} trending")
+    print(f"{len(apps)} apps written, {len(hot)} trending, {len(buzz)} shared on social")
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ jobs:
       - run: python scripts/crawl.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREVIOUS_CATALOG_URL: https://aehdayb-png.github.io/vibecodestore/catalog.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

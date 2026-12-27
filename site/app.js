@@ -26,7 +26,7 @@ function letterIcon(name) {
   return "data:image/svg+xml," + encodeURIComponent(svg);
 }
 const icon = (a) => el("img", { src: a.icon, alt: "", loading: "lazy", onerror: (e) => { e.target.onerror = null; e.target.src = letterIcon(a.name); } });
-const stats = (a) => `★ ${a.stars.toLocaleString("en")}` + (a.week ? ` · +${a.week.toLocaleString("en")} this week` : a.today ? ` · +${a.today.toLocaleString("en")} today` : "");
+const stats = (a) => `★ ${a.stars.toLocaleString("en")}` + (a.week ? ` · +${a.week.toLocaleString("en")} this week` : a.today ? ` · +${a.today.toLocaleString("en")} today` : a.month ? ` · +${a.month.toLocaleString("en")} this month` : "");
 const size = (n) => (n / 1048576).toFixed(1) + " MB";
 
 const badge = (a) => (a.downloads.length ? [...new Set(a.downloads.map((d) => d.platform))].join(", ") : "Source only");
@@ -68,6 +68,7 @@ function show(a) {
       ...downloadGroups(a),
       link(a.source, "Download source code (ZIP)", a.downloads.length ? "btn alt" : "btn")),
     !a.downloads.length && el("p", { className: "meta", textContent: "No ready installer. The ZIP is source code and needs setup before it runs." }),
+    a.buzz && el("p", {}, link(a.buzz.url, `Discussion on ${a.buzz.source} (${a.buzz.points} points)`)),
     el("p", {}, link(a.repo, "Source code")),
     close,
   ].filter(Boolean));
@@ -108,7 +109,8 @@ function render() {
       el("strong", { textContent: a.name }),
       el("span", { className: "meta", textContent: `${stats(a)} · ${a.category}` }),
       el("span", { className: a.downloads.length ? "badge ready" : "badge", textContent: badge(a) }),
-      el("span", { className: "desc", textContent: a.description }))));
+      el("span", { className: "desc", textContent: a.description }),
+      a.buzz && el("span", { className: "meta", textContent: `Talked about on ${a.buzz.source}` }))));
 }
 
 ["q", "platform", "sort", "ready"].forEach((id) => $(id).addEventListener("input", render));

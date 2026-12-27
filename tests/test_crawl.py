@@ -57,6 +57,16 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(crawl.screenshot_from(md, base), "https://raw.githubusercontent.com/a/b/main/docs/two.gif")
         self.assertIsNone(crawl.screenshot_from("![x](javascript:alert(1).png)", base))
 
+    def test_repo_links(self):
+        self.assertEqual(crawl.repo_from_url("https://github.com/a/b.git"), "a/b")
+        for url in ("https://github.com/a/b/issues/1", "https://gist.github.com/a/b", "https://github.com/sponsors/x", None):
+            self.assertIsNone(crawl.repo_from_url(url), url)
+
+    def test_pick_order_and_limit(self):
+        hot = {"m/m": ("m/m", {"month": 1}), "w/w": ("w/w", {"week": 1})}
+        buzz = {"s/s": ("s/s", {"points": 9})}
+        self.assertEqual([k for k, _ in crawl.pick(hot, buzz)], ["w/w", "s/s", "m/m"])
+
     def test_bad_homepages(self):
         for url in ("javascript:alert(1)", "http://insecure.example", "https://github.com/a/b", "https://www.youtube.com/x"):
             self.assertIsNone(crawl.web_url({"homepage": url}), url)
