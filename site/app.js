@@ -51,7 +51,7 @@ function downloadGroups(a) {
       .sort((x, y) => (/arm64|aarch64/i.test(x.name) - /arm64|aarch64/i.test(y.name)) * (platform === "macOS" ? -1 : 1));
     if (!files.length) return null;
     return el("section", { className: "os" },
-      el("h3", { textContent: platform + (platform === mine ? " (your system)" : "") }),
+      el("h3", { textContent: platform }),
       ...files.map((d) => Object.assign(link(d.url, fileLabel(d), "btn"), { title: d.name })));
   }).filter(Boolean);
 }
