@@ -44,6 +44,19 @@ class CrawlTest(unittest.TestCase):
         for text, expected in cases.items():
             self.assertEqual(crawl.category_of({"name": "x", "description": text}), expected, text)
 
+    def test_category_fixes(self):
+        cases = {"Deep learning training library": "Developer Tools", "Design system for React": "Developer Tools",
+                 "Speech recognition": "Music & Audio", "Rust rewrite of coreutils": "System & OS",
+                 "Kubernetes package manager": "Developer Tools"}
+        for text, expected in cases.items():
+            self.assertEqual(crawl.category_of({"name": "x", "description": text}), expected, text)
+
+    def test_screenshot(self):
+        md = '![build](https://img.shields.io/x.svg) <img src="assets/logo.png"> ![a](docs/one.png) <img alt="Demo" src="docs/two.gif">'
+        base = "https://raw.githubusercontent.com/a/b/main/README.md"
+        self.assertEqual(crawl.screenshot_from(md, base), "https://raw.githubusercontent.com/a/b/main/docs/two.gif")
+        self.assertIsNone(crawl.screenshot_from("![x](javascript:alert(1).png)", base))
+
     def test_bad_homepages(self):
         for url in ("javascript:alert(1)", "http://insecure.example", "https://github.com/a/b", "https://www.youtube.com/x"):
             self.assertIsNone(crawl.web_url({"homepage": url}), url)

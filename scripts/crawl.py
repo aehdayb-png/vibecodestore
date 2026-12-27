@@ -1,4 +1,5 @@
 """Build site/catalog.json: GitHub trending repos, with direct download links."""
+import base64
 import datetime as dt
 import json
 import os
@@ -20,16 +21,16 @@ ZIP_HINTS = {"windows": "Windows", "win64": "Windows", "win32": "Windows",
 # Order matters for ties: specific categories come before broad ones (developer tools, AI).
 CATEGORIES = {
     "Games": "game games gaming puzzle arcade rpg chess emulator",
-    "Music & Audio": "music audio song songs spotify podcast synth midi mp3 sound voice tts",
+    "Music & Audio": "music audio song songs spotify podcast synth midi mp3 sound voice tts speech transcription",
     "Video & Photo": "video videos photo photos image images camera youtube screenshot wallpaper gif drawing",
     "Network & Security": "network networking vpn proxy dns wifi firewall security privacy password encryption ssh",
-    "System & OS": "os operating-system kernel linux-distro system driver disk backup cleaner launcher file-manager monitor",
+    "System & OS": "os operating-system kernel linux-distro system driver disk backup cleaner launcher file-manager monitor coreutils",
     "Productivity": "productivity todo notes note calendar task tasks habit pomodoro planner email clipboard markdown",
     "Education": "education learn learning study flashcards course quiz language-learning",
     "Finance": "finance budget expense invoice trading stock stocks crypto accounting",
     "Health & Fitness": "health fitness workout diet sleep meditation nutrition",
-    "Developer Tools": "developer devtools cli sdk api ide terminal git database framework library mcp code",
-    "AI & Chat": "ai llm chatbot chat agent agents gpt claude gemini",
+    "Developer Tools": "developer devtools cli sdk api ide terminal git database framework library mcp code kubernetes docker container compiler sdk simulation deployment",
+    "AI & Chat": "ai llm llms chatbot chat agent agents gpt claude gemini machine-learning deep-learning",
 }
 # Discovery topics say how a repo was made, not what it does.
 IGNORED = re.compile(r"(vibe[- ]?cod\w*|built[- ]with[- ]\w+|ai[- ]generated|claude[- ]code)")
@@ -38,7 +39,12 @@ IGNORED = re.compile(r"(vibe[- ]?cod\w*|built[- ]with[- ]\w+|ai[- ]generated|cla
 def category_of(repo):
     def words(text):
         text = IGNORED.sub(" ", text.lower())
-        return set(re.findall(r"[a-z0-9-]+", text)) | set(re.findall(r"[a-z0-9]+", text))
+        # "deep learning" is AI rather than education; a "design system" is not an operating system.
+        text = re.sub(r"\b(machine|deep|reinforcement)[- ]learning\b", r"\1-learning", text)
+        text = re.sub(r"\bdesign[- ]systems?\b", "library", text)
+        whole = set(re.findall(r"[a-z0-9-]+", text))
+        parts = set(re.findall(r"[a-z0-9]+", re.sub(r"\b\w+-learning\b", " ", text)))
+        return whole | parts
 
     topics = words(" ".join(repo.get("topics") or []))
     prose = words(f"{repo.get('name') or ''} {repo.get('description') or ''}")
@@ -121,6 +127,36 @@ def web_url(repo):
     return url
 
 
+def screenshot_from(markdown, base_url):
+    """Pick a likely screenshot from a README: skip badges and logos, prefer names that say so."""
+    found = re.findall(r'!\[([^\]]*)\]\(\s*<?([^)\s>]+)|<img\b([^>]*?)\bsrc=["\']([^"\']+)', markdown, re.I)
+    best = None
+    for md_alt, md_url, attrs, html_url in found:
+        url = urllib.parse.urljoin(base_url, md_url or html_url)
+        url = re.sub(r"^https://github\.com/([^/]+/[^/]+)/blob/", r"https://github.com/\1/raw/", url)
+        label = f"{md_alt} {attrs} {url}".lower()
+        path = urllib.parse.urlparse(url).path.lower()
+        image = path.endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")) or "/user-attachments/assets/" in path
+        if not url.startswith("https://") or not image:
+            continue
+        if re.search(r"badge|shields\.io|logo|icon|sponsor|avatar|contrib|star-history|banner|qrcode|wechat-group|trendshift", label):
+            continue
+        if re.search(r"screenshot|screen-shot|demo|preview|interface|dashboard", label):
+            return url
+        best = best or url
+    return best
+
+
+def screenshot(full_name):
+    try:
+        readme = get(f"/repos/{full_name}/readme")
+        text = base64.b64decode(readme["content"]).decode("utf-8", "replace")
+        return screenshot_from(text, readme["download_url"])
+    except (urllib.error.URLError, KeyError, TypeError, ValueError) as e:
+        print(f"no screenshot for {full_name}: {e}", file=sys.stderr)  # optional, never fails the build
+        return None
+
+
 def to_app(repo, release, gained=None):
     downloads = downloads_from(release)
     web = web_url(repo)
@@ -174,6 +210,7 @@ def main():
                 raise
         app = to_app(repo, release, gains.get(key))
         app["category"] = overrides.get(key, app["category"])
+        app["shot"] = screenshot(repo["full_name"])
         apps.append(app)
     if not apps:
         sys.exit("no apps found; keeping the previous deployment")

@@ -39,6 +39,7 @@ function show(a) {
     el("h2", { textContent: a.name }),
     el("p", { className: "meta", textContent: `by ${a.author} · ${stats(a)} · ${a.license || "no license"}` }),
     el("p", { textContent: a.description }),
+    a.shot && el("img", { className: "shot", src: a.shot, alt: `Screenshot of ${a.name}`, referrerPolicy: "no-referrer", onerror: (e) => e.target.remove() }),
     el("div", { className: "actions" },
       a.web && link(a.web, "Visit website", "btn"),
       ...files.map((d) => link(d.url, `Download for ${d.platform}: ${d.name} (${size(d.size)})`, "btn")),
@@ -77,7 +78,7 @@ function render() {
       el("strong", { textContent: top.name }),
       el("span", { textContent: top.description }),
       el("span", { className: "meta", textContent: `${stats(top)} · ${badge(top)}` })))] : []));
-  $("status").textContent = `${list.length} apps${note}`;
+  $("status").textContent = `${list.length} apps${$("ready").checked ? " ready to install (untick the box to see all)" : ""}${note}`;
   $("grid").replaceChildren(...list.map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
       icon(a),
