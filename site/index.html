@@ -12,17 +12,24 @@
 <header>
   <h1>VibeCodeStore</h1>
   <input id="q" type="search" placeholder="Search apps" aria-label="Search apps">
-  <select id="platform" aria-label="Platform">
-    <option value="">All platforms</option><option>Web</option><option>Windows</option>
-    <option>Android</option><option>macOS</option><option>Linux</option>
-  </select>
-  <select id="sort" aria-label="Sort">
-    <option value="trend">Trending</option><option value="stars">Top</option><option value="updated">Recently updated</option>
-  </select>
 </header>
-<p class="warn">Apps are built by third parties and not reviewed. Scan downloads before running them.</p>
-<p id="status">Loading…</p>
-<main id="grid"></main>
+<div class="layout">
+  <aside>
+    <label>Platform<select id="platform">
+      <option value="">All platforms</option><option>Windows</option><option>Web</option>
+      <option>macOS</option><option>Linux</option><option>Android</option>
+    </select></label>
+    <label>Sort by<select id="sort">
+      <option value="trend">Trending</option><option value="stars">Top</option><option value="updated">Recently updated</option>
+    </select></label>
+    <p class="warn">Apps are built by third parties and not reviewed. Scan downloads before running them.</p>
+  </aside>
+  <div class="content">
+    <section id="featured"></section>
+    <p id="status">Loading…</p>
+    <main id="grid"></main>
+  </div>
+</div>
 <dialog id="detail"></dialog>
 <script src="app.js"></script>
 </body>

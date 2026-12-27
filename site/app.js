@@ -41,6 +41,14 @@ function render() {
   const list = apps
     .filter((a) => (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q))
     .sort((x, y) => (key === "updated" ? y.updated.localeCompare(x.updated) : y[key] - x[key]));
+  const top = list[0];
+  $("featured").replaceChildren(...(top ? [el("button", { className: "hero", onclick: () => show(top) },
+    el("img", { src: top.icon, alt: "" }),
+    el("span", {},
+      el("small", { textContent: `#1 · ${$("sort").selectedOptions[0].textContent}` }),
+      el("strong", { textContent: top.name }),
+      el("span", { textContent: top.description }),
+      el("span", { className: "meta", textContent: `★ ${top.stars} · ${platforms(top).join(", ")}` })))] : []));
   $("status").textContent = `${list.length} apps`;
   $("grid").replaceChildren(...list.map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
