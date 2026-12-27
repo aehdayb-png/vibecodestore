@@ -13,6 +13,9 @@
   <h1>VibeCodeStore</h1>
   <input id="q" type="search" placeholder="Search apps" aria-label="Search apps">
 </header>
+<nav id="tabs" aria-label="Lists">
+  <button data-tab="ai">Trending AI tools</button><button data-tab="all">All trending</button><button data-tab="vibe">Vibecoded</button>
+</nav>
 <div class="layout">
   <aside>
     <nav id="categories" aria-label="Categories"></nav>
@@ -21,8 +24,9 @@
       <option>macOS</option><option>Linux</option><option>Android</option>
     </select></label>
     <label>Sort by<select id="sort">
-      <option value="trend">Trending</option><option value="stars">Top</option><option value="updated">Recently updated</option>
+      <option value="week">This week</option><option value="today">Today</option><option value="stars">Top (all-time stars)</option><option value="updated">Recently updated</option>
     </select></label>
+    <label class="check"><input id="ready" type="checkbox"> Ready-to-install only</label>
     <p class="warn">Apps are built by third parties and not reviewed. Scan downloads before running them.</p>
   </aside>
   <div class="content">

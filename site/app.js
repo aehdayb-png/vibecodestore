@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id);
 let apps = [];
 let category = "";
+let tab = "ai";
+let note = "";
 
 // All repo data is untrusted: build nodes with textContent, never innerHTML.
 function el(tag, props = {}, ...kids) {
@@ -17,7 +19,11 @@ const myPlatform = () => {
     : /Mac/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Website";
 };
 const icon = (a) => el("img", { src: a.icon, alt: "", loading: "lazy", onerror: (e) => { e.target.onerror = null; e.target.src = "icon.svg"; } });
+const inTab = (a) => (tab === "vibe" ? a.vibe : a.trending && (tab === "all" || a.ai));
+const stats = (a) => `★ ${a.stars.toLocaleString("en")}` + (a.week ? ` · +${a.week.toLocaleString("en")} this week` : a.today ? ` · +${a.today.toLocaleString("en")} today` : "");
 const size = (n) => (n / 1048576).toFixed(1) + " MB";
+
+const badge = (a) => (a.downloads.length ? [...new Set(a.downloads.map((d) => d.platform))].join(", ") : "Source only");
 
 function show(a) {
   const mine = myPlatform();
@@ -25,11 +31,13 @@ function show(a) {
   const close = el("button", { textContent: "Close", onclick: () => $("detail").close() });
   $("detail").replaceChildren(
     el("h2", { textContent: a.name }),
-    el("p", { className: "meta", textContent: `by ${a.author} · ★ ${a.stars} · ${a.license || "no license"}` }),
+    el("p", { className: "meta", textContent: `by ${a.author} · ${stats(a)} · ${a.license || "no license"}` }),
     el("p", { textContent: a.description }),
     el("div", { className: "actions" },
       a.web && link(a.web, "Visit website", "btn"),
-      ...files.map((d) => link(d.url, `Download for ${d.platform}: ${d.name} (${size(d.size)})`, "btn"))),
+      ...files.map((d) => link(d.url, `Download for ${d.platform}: ${d.name} (${size(d.size)})`, "btn")),
+      link(a.source, "Download source code (ZIP)", a.downloads.length ? "btn alt" : "btn")),
+    !a.downloads.length && el("p", { className: "meta", textContent: "No ready installer. The ZIP is source code and needs setup before it runs." }),
     el("p", {}, link(a.repo, "Source code")),
     close,
   );
@@ -50,7 +58,7 @@ function render() {
   const q = $("q").value.trim().toLowerCase();
   const p = $("platform").value;
   const key = $("sort").value;
-  const pool = apps.filter((a) => (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
+  const pool = apps.filter((a) => inTab(a) && (!$("ready").checked || a.downloads.length) && (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
   renderCategories(pool);
   const list = pool
     .filter((a) => !category || a.category === category)
@@ -62,18 +70,25 @@ function render() {
       el("small", { textContent: `#1 · ${$("sort").selectedOptions[0].textContent}` }),
       el("strong", { textContent: top.name }),
       el("span", { textContent: top.description }),
-      el("span", { className: "meta", textContent: `★ ${top.stars} · ${platforms(top).join(", ")}` })))] : []));
-  $("status").textContent = `${list.length} apps`;
+      el("span", { className: "meta", textContent: `${stats(top)} · ${badge(top)}` })))] : []));
+  $("status").textContent = `${list.length} apps${note}`;
+  for (const b of $("tabs").children) b.className = b.dataset.tab === tab ? "active" : "";
   $("grid").replaceChildren(...list.map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
       icon(a),
       el("strong", { textContent: a.name }),
-      el("span", { className: "meta", textContent: `★ ${a.stars} · ${a.category} · ${platforms(a).join(", ")}` }),
+      el("span", { className: "meta", textContent: `${stats(a)} · ${a.category}` }),
+      el("span", { className: a.downloads.length ? "badge ready" : "badge", textContent: badge(a) }),
       el("span", { className: "desc", textContent: a.description }))));
 }
 
-["q", "platform", "sort"].forEach((id) => $(id).addEventListener("input", render));
+for (const b of $("tabs").children) b.onclick = () => { tab = b.dataset.tab; category = ""; render(); };
+["q", "platform", "sort", "ready"].forEach((id) => $(id).addEventListener("input", render));
 fetch("catalog.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then((c) => { apps = c.apps; render(); })
+  .then((c) => {
+    apps = c.apps;
+    note = ` · updated ${new Date(c.generated).toLocaleString("en-GB")}` + (c.backup ? " · GitHub trending unavailable, showing popular new repos" : "");
+    render();
+  })
   .catch(() => { $("status").textContent = "Catalog not available yet. Run the deploy workflow."; });

@@ -1,12 +1,14 @@
 # VibeCodeStore
 
-An app store for vibecoded projects on GitHub. Lists only repos with a ready build (release asset) or a live web app.
+Browse trending GitHub repos and download them in one click. Tabs: trending AI tools, all trending, vibecoded.
+Repos with a release installer get a direct download; the rest offer the source ZIP.
 
 ## Go live
 1. Settings → Pages → Source: **GitHub Actions**
 2. Actions → "Refresh catalog and deploy" → Run workflow
 
-The catalog refreshes daily. Add or block repos in `curated.json` (`"owner/name"`). Categories are guessed from keywords; fix one with `"categories": {"owner/name": "Games"}`.
+Refreshes every 6 hours. Add or block repos, or fix categories, in `curated.json`
+(`"include"`, `"exclude"`, `"categories": {"owner/name": "Games"}`).
 
 ## Run locally
     GITHUB_TOKEN=... python scripts/crawl.py

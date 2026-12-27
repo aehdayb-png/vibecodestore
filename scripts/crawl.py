@@ -1,4 +1,4 @@
-"""Build site/catalog.json from GitHub. Only repos with a ready build or a live site are listed."""
+"""Build site/catalog.json: GitHub trending repos plus vibecoded ones, with direct download links."""
 import datetime as dt
 import json
 import os
@@ -12,7 +12,10 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = "https://api.github.com"
 TOPICS = ["vibe-coding", "vibecoding", "vibe-coded", "vibecoded", "built-with-ai", "ai-generated"]
-MAX_CANDIDATES = 600  # Actions token allows 1000 requests/hour
+MAX_VIBE = 250  # with ~200 trending repos this stays under the Actions limit of 1000 requests/hour
+TRENDING_LANGUAGES = ["", "python", "typescript", "javascript", "rust", "go"]
+AI_WORDS = re.compile(r"\b(ai|a\.i\.|llms?|agents?|agentic|gpt|claude|gemini|openai|anthropic|chatbot|mcp|rag|"
+                      r"diffusion|machine[- ]learning|deep[- ]learning|neural|text[- ]to[- ]\w+)\b", re.I)
 PLATFORMS = {".exe": "Windows", ".msi": "Windows", ".apk": "Android", ".dmg": "macOS",
              ".appimage": "Linux", ".deb": "Linux", ".rpm": "Linux"}
 ZIP_HINTS = {"windows": "Windows", "win64": "Windows", "win32": "Windows",
@@ -81,6 +84,41 @@ def downloads_from(release):
     return found
 
 
+def is_ai(repo):
+    text = " ".join([repo.get("name") or "", repo.get("description") or "", *(repo.get("topics") or [])])
+    return bool(AI_WORDS.search(text.replace("-", " ").replace("_", " ")))
+
+
+def parse_trending(html):
+    """Return {owner/name: stars gained} from a github.com/trending page."""
+    found = {}
+    for article in re.findall(r"<article\b.*?</article>", html, re.S):
+        name = re.search(r'<h2\b.*?href="/([\w.-]+/[\w.-]+)"', article, re.S)
+        gained = re.search(r"([\d,]+)\s+stars\s+(?:today|this week)", article)
+        if name:
+            found[name.group(1)] = int(gained.group(1).replace(",", "")) if gained else 0
+    return found
+
+
+def trending():
+    """{owner/name: {"today": n, "week": n}}. A failed page is skipped, not fatal."""
+    result = {}
+    for since, key in (("daily", "today"), ("weekly", "week")):
+        for language in TRENDING_LANGUAGES:
+            url = f"https://github.com/trending/{language}?since={since}"
+            try:
+                request = urllib.request.Request(url, headers={"User-Agent": "vibecodestore"})
+                with urllib.request.urlopen(request, timeout=30) as r:
+                    page = parse_trending(r.read().decode("utf-8", "replace"))
+            except OSError as e:
+                print(f"trending page failed ({url}): {e}", file=sys.stderr)
+                continue
+            for full_name, gained in page.items():
+                result.setdefault(full_name, {})[key] = gained
+            time.sleep(1)
+    return result
+
+
 def web_url(repo):
     url = (repo.get("homepage") or "").strip()
     parsed = urllib.parse.urlparse(url)
@@ -92,43 +130,25 @@ def web_url(repo):
     return url
 
 
-def to_app(repo, release, now):
+def to_app(repo, release, gained=None, vibe=False):
     downloads = downloads_from(release)
     web = web_url(repo)
-    if not downloads and not web:
-        return None
     return {
         "id": repo["full_name"], "name": repo["name"], "author": repo["owner"]["login"],
         "icon": repo["owner"]["avatar_url"], "description": repo.get("description") or "",
-        "stars": repo["stargazers_count"], "trend": None,
+        "stars": repo["stargazers_count"], "today": (gained or {}).get("today"), "week": (gained or {}).get("week"),
+        "trending": gained is not None, "ai": is_ai(repo), "vibe": vibe,
+        "source": repo["html_url"] + "/archive/HEAD.zip",
         "category": category_of(repo), "language": repo.get("language"), "license": (repo.get("license") or {}).get("spdx_id"),
         "updated": repo["pushed_at"], "repo": repo["html_url"], "web": web, "downloads": downloads,
     }
 
 
-def add_trend(app, previous, now):
-    """Stars gained per day over the last week. Needs history from earlier runs."""
-    today = now.date()
-    history = [[day, stars] for day, stars in (previous or {}).get("history", [])
-               if 0 < (today - dt.date.fromisoformat(day)).days <= 7]
-    if history:
-        day, stars = min(history)
-        app["trend"] = round((app["stars"] - stars) / (today - dt.date.fromisoformat(day)).days, 2)
-    else:
-        app["trend"] = None
-    app["history"] = history + [[today.isoformat(), app["stars"]]]
-
-
-def previous_apps():
-    url = os.environ.get("PREVIOUS_CATALOG_URL")
-    if not url:
-        return {}
-    try:
-        with urllib.request.urlopen(url, timeout=30) as r:
-            return {a["id"]: a for a in json.load(r)["apps"]}
-    except (OSError, ValueError, KeyError) as e:  # first run has nothing published yet
-        print(f"no previous catalog: {e}", file=sys.stderr)
-        return {}
+def recent_popular(now):
+    """Backup when the trending pages cannot be read: popular repos created in the last 30 days."""
+    since = (now - dt.timedelta(days=30)).date()
+    query = urllib.parse.quote(f"created:>{since} stars:>100 archived:false fork:false")
+    return get(f"/search/repositories?q={query}&sort=stars&per_page=100")["items"]
 
 
 def candidates(config):
@@ -147,33 +167,47 @@ def candidates(config):
     blocked = {n.lower() for n in config.get("exclude", [])}
     keep = [r for k, r in repos.items() if k not in blocked]
     keep.sort(key=lambda r: r["stargazers_count"], reverse=True)
-    return keep[:MAX_CANDIDATES]
+    return keep[:MAX_VIBE]
 
 
 def main():
     with open(os.path.join(ROOT, "curated.json")) as f:
         config = json.load(f)
     now = dt.datetime.now(dt.timezone.utc)
-    apps = []
+    blocked = {n.lower() for n in config.get("exclude", [])}
     overrides = {k.lower(): v for k, v in config.get("categories", {}).items()}
-    previous = previous_apps()
-    for repo in candidates(config):
+    vibe = {r["full_name"].lower(): r for r in candidates(config)}
+    hot = {k.lower(): (k, v) for k, v in trending().items() if k.lower() not in blocked}
+    repos, gains, backup = dict(vibe), {}, not hot
+    if backup:
+        print("WARNING: no trending data, using recently created popular repos", file=sys.stderr)
+        for r in recent_popular(now):
+            key = r["full_name"].lower()
+            if key not in blocked:
+                repos[key], gains[key] = r, {}
+    for key, (full_name, gained) in hot.items():
+        try:
+            repos[key] = repos.get(key) or get("/repos/" + full_name)
+            gains[key] = gained
+        except urllib.error.HTTPError as e:
+            if e.code not in (404, 451):
+                raise
+    apps = []
+    for key, repo in repos.items():
         release = None
         try:
             release = get(f"/repos/{repo['full_name']}/releases/latest")
         except urllib.error.HTTPError as e:
             if e.code != 404:  # anything else (rate limit, outage) must fail the build
                 raise
-        app = to_app(repo, release, now)
-        if app:
-            app["category"] = overrides.get(app["id"].lower(), app["category"])
-            add_trend(app, previous.get(app["id"]), now)
-            apps.append(app)
+        app = to_app(repo, release, gains.get(key), key in vibe)
+        app["category"] = overrides.get(key, app["category"])
+        apps.append(app)
     if not apps:
         sys.exit("no apps found; keeping the previous deployment")
     with open(os.path.join(ROOT, "site", "catalog.json"), "w") as f:
-        json.dump({"generated": now.isoformat(), "apps": apps}, f)
-    print(f"{len(apps)} apps written")
+        json.dump({"generated": now.isoformat(), "backup": backup, "apps": apps}, f)
+    print(f"{len(apps)} apps written, {len(gains)} trending")
 
 
 if __name__ == "__main__":
