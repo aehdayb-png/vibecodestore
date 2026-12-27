@@ -22,7 +22,7 @@ ZIP_HINTS = {"windows": "Windows", "win64": "Windows", "win32": "Windows",
 CATEGORIES = {
     "Games": "game games gaming puzzle arcade rpg chess emulator",
     "Music & Audio": "music audio song songs spotify podcast synth midi mp3 sound voice tts",
-    "Video & Photo": "video photo photos image images camera youtube screenshot wallpaper gif drawing",
+    "Video & Photo": "video videos photo photos image images camera youtube screenshot wallpaper gif drawing",
     "Network & Security": "network networking vpn proxy dns wifi firewall security privacy password encryption ssh",
     "System & OS": "os operating-system kernel linux-distro system driver disk backup cleaner launcher file-manager monitor",
     "Productivity": "productivity todo notes note calendar task tasks habit pomodoro planner email clipboard markdown",
