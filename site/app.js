@@ -26,6 +26,7 @@ function letterIcon(name) {
   return "data:image/svg+xml," + encodeURIComponent(svg);
 }
 const icon = (a) => el("img", { src: a.icon, alt: "", loading: "lazy", onerror: (e) => { e.target.onerror = null; e.target.src = letterIcon(a.name); } });
+const stats = (a) => `★ ${a.stars.toLocaleString("en")}` + (a.week ? ` · +${a.week.toLocaleString("en")} this week` : a.today ? ` · +${a.today.toLocaleString("en")} today` : "");
 const size = (n) => (n / 1048576).toFixed(1) + " MB";
 
 const badge = (a) => (a.downloads.length ? [...new Set(a.downloads.map((d) => d.platform))].join(", ") : "Source only");
