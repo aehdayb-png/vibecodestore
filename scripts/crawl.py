@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -16,6 +17,38 @@ PLATFORMS = {".exe": "Windows", ".msi": "Windows", ".apk": "Android", ".dmg": "m
              ".appimage": "Linux", ".deb": "Linux", ".rpm": "Linux"}
 ZIP_HINTS = {"windows": "Windows", "win64": "Windows", "win32": "Windows",
              "macos": "macOS", "darwin": "macOS", "linux": "Linux"}
+
+# Order matters for ties: specific categories come before broad ones (developer tools, AI).
+CATEGORIES = {
+    "Games": "game games gaming puzzle arcade rpg chess emulator",
+    "Music & Audio": "music audio song songs spotify podcast synth midi mp3 sound voice tts",
+    "Video & Photo": "video photo photos image images camera youtube screenshot wallpaper gif drawing",
+    "Network & Security": "network networking vpn proxy dns wifi firewall security privacy password encryption ssh",
+    "System & OS": "os operating-system kernel linux-distro system driver disk backup cleaner launcher file-manager monitor",
+    "Productivity": "productivity todo notes note calendar task tasks habit pomodoro planner email clipboard markdown",
+    "Education": "education learn learning study flashcards course quiz language-learning",
+    "Finance": "finance budget expense invoice trading stock stocks crypto accounting",
+    "Health & Fitness": "health fitness workout diet sleep meditation nutrition",
+    "Developer Tools": "developer devtools cli sdk api ide terminal git database framework library mcp code",
+    "AI & Chat": "ai llm chatbot chat agent agents gpt claude gemini",
+}
+# Discovery topics say how a repo was made, not what it does.
+IGNORED = re.compile(r"(vibe[- ]?cod\w*|built[- ]with[- ]\w+|ai[- ]generated|claude[- ]code)")
+
+
+def category_of(repo):
+    def words(text):
+        text = IGNORED.sub(" ", text.lower())
+        return set(re.findall(r"[a-z0-9-]+", text)) | set(re.findall(r"[a-z0-9]+", text))
+
+    topics = words(" ".join(repo.get("topics") or []))
+    prose = words(f"{repo.get('name') or ''} {repo.get('description') or ''}")
+    scores = {}
+    for category, keywords in CATEGORIES.items():
+        keys = set(keywords.split())
+        scores[category] = 2 * len(keys & topics) + len(keys & prose)
+    best = max(scores, key=scores.get)
+    return best if scores[best] else "Other"
 
 
 def get(path):
@@ -70,7 +103,7 @@ def to_app(repo, release, now):
         "id": repo["full_name"], "name": repo["name"], "author": repo["owner"]["login"],
         "icon": repo["owner"]["avatar_url"], "description": repo.get("description") or "",
         "stars": repo["stargazers_count"], "trend": round(repo["stargazers_count"] / age, 2),
-        "language": repo.get("language"), "license": (repo.get("license") or {}).get("spdx_id"),
+        "category": category_of(repo), "language": repo.get("language"), "license": (repo.get("license") or {}).get("spdx_id"),
         "updated": repo["pushed_at"], "repo": repo["html_url"], "web": web, "downloads": downloads,
     }
 
@@ -99,6 +132,7 @@ def main():
         config = json.load(f)
     now = dt.datetime.now(dt.timezone.utc)
     apps = []
+    overrides = {k.lower(): v for k, v in config.get("categories", {}).items()}
     for repo in candidates(config):
         release = None
         try:
@@ -108,6 +142,7 @@ def main():
                 raise
         app = to_app(repo, release, now)
         if app:
+            app["category"] = overrides.get(app["id"].lower(), app["category"])
             apps.append(app)
     if not apps:
         sys.exit("no apps found; keeping the previous deployment")

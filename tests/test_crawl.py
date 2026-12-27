@@ -30,6 +30,12 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(app["downloads"][0]["platform"], "Windows")
         self.assertEqual(app["trend"], 7.0)
 
+    def test_categories(self):
+        cases = {"A music player": "Music & Audio", "Simple VPN client": "Network & Security",
+                 "Tiny operating-system kernel": "System & OS", "Vibe coded with Claude Code": "Other"}
+        for text, expected in cases.items():
+            self.assertEqual(crawl.category_of({"name": "x", "description": text}), expected, text)
+
     def test_bad_homepages(self):
         for url in ("javascript:alert(1)", "http://insecure.example", "https://github.com/a/b", "https://www.youtube.com/x"):
             self.assertIsNone(crawl.web_url({"homepage": url}), url)

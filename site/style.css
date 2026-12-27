@@ -4,6 +4,10 @@ body { margin: 0 auto; max-width: 1400px; padding: 20px 32px; background: var(--
 header { display: flex; gap: 16px; align-items: center; padding-bottom: 16px; border-bottom: 1px solid #2c3647; }
 #q { width: min(420px, 100%); }
 .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; margin-top: 20px; }
+#categories { display: flex; flex-direction: column; gap: 2px; margin-bottom: 18px; }
+.cat { display: flex; justify-content: space-between; gap: 8px; text-align: left; background: none; border-color: transparent; cursor: pointer; }
+.cat:hover { background: var(--card); }
+.cat.active { background: var(--card); border-color: var(--accent); }
 aside label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; color: var(--dim); font-size: 13px; }
 aside select { color: var(--fg); }
 .hero { display: flex; gap: 24px; align-items: center; width: 100%; text-align: left; padding: 28px; cursor: pointer; background: linear-gradient(120deg, #1d3a66, var(--card)); overflow-wrap: anywhere; }
@@ -27,6 +31,7 @@ a { color: var(--accent); }
   body { padding: 16px; }
   header { flex-wrap: wrap; }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #categories { flex-direction: row; flex-wrap: wrap; margin-bottom: 8px; }
   .hero { padding: 16px; gap: 14px; }
   .hero img { width: 64px; height: 64px; }
 }
