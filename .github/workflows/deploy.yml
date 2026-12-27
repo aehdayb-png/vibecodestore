@@ -20,9 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python -m unittest discover -s tests
+      - id: pages
+        uses: actions/configure-pages@v5
       - run: python scripts/crawl.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREVIOUS_CATALOG_URL: ${{ steps.pages.outputs.base_url }}/catalog.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

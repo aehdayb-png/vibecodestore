@@ -28,13 +28,21 @@ class CrawlTest(unittest.TestCase):
         app = crawl.to_app({**REPO, "homepage": "https://demo.example"}, release, NOW)
         self.assertEqual(app["web"], "https://demo.example")
         self.assertEqual(app["downloads"][0]["platform"], "Windows")
-        self.assertEqual(app["trend"], 7.0)
 
     def test_categories(self):
         cases = {"A music player": "Music & Audio", "Simple VPN client": "Network & Security",
                  "Tiny operating-system kernel": "System & OS", "Vibe coded with Claude Code": "Other"}
         for text, expected in cases.items():
             self.assertEqual(crawl.category_of({"name": "x", "description": text}), expected, text)
+
+    def test_trend_uses_last_week_only(self):
+        app = {"stars": 100}
+        crawl.add_trend(app, {"history": [["2025-12-01", 1], ["2026-01-06", 50]]}, NOW)
+        self.assertEqual(app["trend"], 10.0)
+        self.assertEqual(app["history"], [["2026-01-06", 50], ["2026-01-11", 100]])
+        new = {"stars": 5}
+        crawl.add_trend(new, None, NOW)
+        self.assertIsNone(new["trend"])
 
     def test_bad_homepages(self):
         for url in ("javascript:alert(1)", "http://insecure.example", "https://github.com/a/b", "https://www.youtube.com/x"):

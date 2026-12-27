@@ -10,12 +10,13 @@ function el(tag, props = {}, ...kids) {
 }
 const link = (href, text, cls) =>
   el("a", { href: href.startsWith("https://") ? href : "#", textContent: text, className: cls, target: "_blank", rel: "noopener noreferrer" });
-const platforms = (a) => [...new Set([...(a.web ? ["Web"] : []), ...a.downloads.map((d) => d.platform)])];
+const platforms = (a) => [...new Set([...(a.web ? ["Website"] : []), ...a.downloads.map((d) => d.platform)])];
 const myPlatform = () => {
   const ua = navigator.userAgent;
-  return /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "Web" : /Windows/.test(ua) ? "Windows"
-    : /Mac/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Web";
+  return /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "Website" : /Windows/.test(ua) ? "Windows"
+    : /Mac/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Website";
 };
+const icon = (a) => el("img", { src: a.icon, alt: "", loading: "lazy", onerror: (e) => { e.target.onerror = null; e.target.src = "icon.svg"; } });
 const size = (n) => (n / 1048576).toFixed(1) + " MB";
 
 function show(a) {
@@ -27,7 +28,7 @@ function show(a) {
     el("p", { className: "meta", textContent: `by ${a.author} · ★ ${a.stars} · ${a.license || "no license"}` }),
     el("p", { textContent: a.description }),
     el("div", { className: "actions" },
-      a.web && link(a.web, "Open web app", "btn"),
+      a.web && link(a.web, "Visit website", "btn"),
       ...files.map((d) => link(d.url, `Download for ${d.platform}: ${d.name} (${size(d.size)})`, "btn"))),
     el("p", {}, link(a.repo, "Source code")),
     close,
@@ -53,10 +54,10 @@ function render() {
   renderCategories(pool);
   const list = pool
     .filter((a) => !category || a.category === category)
-    .sort((x, y) => (key === "updated" ? y.updated.localeCompare(x.updated) : y[key] - x[key]));
+    .sort((x, y) => (key === "updated" ? y.updated.localeCompare(x.updated) : (y[key] ?? -Infinity) - (x[key] ?? -Infinity) || y.stars - x.stars));
   const top = list[0];
   $("featured").replaceChildren(...(top ? [el("button", { className: "hero", onclick: () => show(top) },
-    el("img", { src: top.icon, alt: "" }),
+    icon(top),
     el("span", {},
       el("small", { textContent: `#1 · ${$("sort").selectedOptions[0].textContent}` }),
       el("strong", { textContent: top.name }),
@@ -65,7 +66,7 @@ function render() {
   $("status").textContent = `${list.length} apps`;
   $("grid").replaceChildren(...list.map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
-      el("img", { src: a.icon, alt: "", loading: "lazy" }),
+      icon(a),
       el("strong", { textContent: a.name }),
       el("span", { className: "meta", textContent: `★ ${a.stars} · ${a.category} · ${platforms(a).join(", ")}` }),
       el("span", { className: "desc", textContent: a.description }))));

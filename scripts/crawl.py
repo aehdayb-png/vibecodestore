@@ -97,15 +97,38 @@ def to_app(repo, release, now):
     web = web_url(repo)
     if not downloads and not web:
         return None
-    created = dt.datetime.fromisoformat(repo["created_at"].replace("Z", "+00:00"))
-    age = max((now - created).days, 7)
     return {
         "id": repo["full_name"], "name": repo["name"], "author": repo["owner"]["login"],
         "icon": repo["owner"]["avatar_url"], "description": repo.get("description") or "",
-        "stars": repo["stargazers_count"], "trend": round(repo["stargazers_count"] / age, 2),
+        "stars": repo["stargazers_count"], "trend": None,
         "category": category_of(repo), "language": repo.get("language"), "license": (repo.get("license") or {}).get("spdx_id"),
         "updated": repo["pushed_at"], "repo": repo["html_url"], "web": web, "downloads": downloads,
     }
+
+
+def add_trend(app, previous, now):
+    """Stars gained per day over the last week. Needs history from earlier runs."""
+    today = now.date()
+    history = [[day, stars] for day, stars in (previous or {}).get("history", [])
+               if 0 < (today - dt.date.fromisoformat(day)).days <= 7]
+    if history:
+        day, stars = min(history)
+        app["trend"] = round((app["stars"] - stars) / (today - dt.date.fromisoformat(day)).days, 2)
+    else:
+        app["trend"] = None
+    app["history"] = history + [[today.isoformat(), app["stars"]]]
+
+
+def previous_apps():
+    url = os.environ.get("PREVIOUS_CATALOG_URL")
+    if not url:
+        return {}
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return {a["id"]: a for a in json.load(r)["apps"]}
+    except (OSError, ValueError, KeyError) as e:  # first run has nothing published yet
+        print(f"no previous catalog: {e}", file=sys.stderr)
+        return {}
 
 
 def candidates(config):
@@ -133,6 +156,7 @@ def main():
     now = dt.datetime.now(dt.timezone.utc)
     apps = []
     overrides = {k.lower(): v for k, v in config.get("categories", {}).items()}
+    previous = previous_apps()
     for repo in candidates(config):
         release = None
         try:
@@ -143,6 +167,7 @@ def main():
         app = to_app(repo, release, now)
         if app:
             app["category"] = overrides.get(app["id"].lower(), app["category"])
+            add_trend(app, previous.get(app["id"]), now)
             apps.append(app)
     if not apps:
         sys.exit("no apps found; keeping the previous deployment")
