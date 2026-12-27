@@ -31,23 +31,46 @@ const size = (n) => (n / 1048576).toFixed(1) + " MB";
 
 const badge = (a) => (a.downloads.length ? [...new Set(a.downloads.map((d) => d.platform))].join(", ") : "Source only");
 
-function show(a) {
+// Plain-language label taken from the file name.
+function fileLabel(d) {
+  const n = d.name.toLowerCase();
+  const arm = /arm64|aarch64/.test(n);
+  let chip = "";
+  if (d.platform === "macOS") chip = arm ? "Apple chip (M1 and newer)" : /x64|x86_64|amd64|intel/.test(n) ? "Intel Mac" : "";
+  else if (d.platform !== "Android") chip = arm ? "ARM devices" : /x64|x86_64|amd64|win64/.test(n) ? "Most PCs (64-bit)" : "";
+  const type = n.endsWith(".tar.gz") ? "tar.gz" : n.split(".").pop();
+  return `${chip || "Download"} · .${type} · ${size(d.size)}`;
+}
+
+// One section per system, the visitor's own system first, common PCs before ARM.
+function downloadGroups(a) {
   const mine = myPlatform();
-  const files = [...a.downloads].sort((x, y) => (y.platform === mine) - (x.platform === mine));
+  const order = ["Windows", "macOS", "Linux", "Android"].sort((x, y) => (y === mine) - (x === mine));
+  return order.map((platform) => {
+    const files = a.downloads.filter((d) => d.platform === platform)
+      .sort((x, y) => (/arm64|aarch64/i.test(x.name) - /arm64|aarch64/i.test(y.name)) * (platform === "macOS" ? -1 : 1));
+    if (!files.length) return null;
+    return el("section", { className: "os" },
+      el("h3", { textContent: platform + (platform === mine ? " (your system)" : "") }),
+      ...files.map((d) => Object.assign(link(d.url, fileLabel(d), "btn"), { title: d.name })));
+  }).filter(Boolean);
+}
+
+function show(a) {
   const close = el("button", { textContent: "Close", onclick: () => $("detail").close() });
-  $("detail").replaceChildren(
+  $("detail").replaceChildren(...[
     el("h2", { textContent: a.name }),
     el("p", { className: "meta", textContent: `by ${a.author} · ${stats(a)} · ${a.license || "no license"}` }),
     el("p", { textContent: a.description }),
     a.shot && el("img", { className: "shot", src: a.shot, alt: `Screenshot of ${a.name}`, referrerPolicy: "no-referrer", onerror: (e) => e.target.remove() }),
     el("div", { className: "actions" },
       a.web && link(a.web, "Visit website", "btn"),
-      ...files.map((d) => link(d.url, `Download for ${d.platform}: ${d.name} (${size(d.size)})`, "btn")),
+      ...downloadGroups(a),
       link(a.source, "Download source code (ZIP)", a.downloads.length ? "btn alt" : "btn")),
     !a.downloads.length && el("p", { className: "meta", textContent: "No ready installer. The ZIP is source code and needs setup before it runs." }),
     el("p", {}, link(a.repo, "Source code")),
     close,
-  );
+  ].filter(Boolean));
   $("detail").showModal();
 }
 
