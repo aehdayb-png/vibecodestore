@@ -86,11 +86,6 @@ function bestFile(a) {
   return a.downloads.filter((d) => d.platform === mine).sort((x, y) => score(x) - score(y))[0];
 }
 
-function fileRow(d) {
-  const button = Object.assign(link(d.url, fileLabel(d), "btn alt"), { title: d.name });
-  return d.sha256 ? el("div", { className: "row" }, button, link(`https://www.virustotal.com/gui/file/${d.sha256}`, "Virus check")) : button;
-}
-
 // One section per system, the visitor's own system first, common PCs before ARM.
 function downloadGroups(a) {
   const mine = myPlatform();
@@ -101,7 +96,7 @@ function downloadGroups(a) {
     if (!files.length) return null;
     return el("section", { className: "os" },
       el("h3", { textContent: platform }),
-      ...files.map(fileRow));
+      ...files.map((d) => Object.assign(link(d.url, fileLabel(d), "btn alt"), { title: d.name })));
   }).filter(Boolean);
 }
 
@@ -123,13 +118,11 @@ function show(a) {
     el("div", { className: "actions" },
       best && Object.assign(link(best.url, `Download for ${best.platform} (${size(best.size)})`, "btn big"), { title: best.name }),
       best && el("p", { className: "meta", textContent: fileLabel(best) }),
-      best && best.sha256 && link(`https://www.virustotal.com/gui/file/${best.sha256}`, "Virus check this file on VirusTotal"),
       best && el("details", {}, el("summary", { textContent: "Other versions" }), ...groups),
       ...(best ? [] : groups),
       a.web && link(a.web, "Visit website", "btn alt"),
       link(a.source, "Download source code (ZIP)", a.downloads.length ? "btn alt" : "btn")),
     !a.downloads.length && el("p", { className: "meta", textContent: "No ready installer. The ZIP is source code and needs setup before it runs." }),
-    a.downloads.some((d) => d.sha256) && el("p", { className: "meta", textContent: "If VirusTotal has no result, the file has not been scanned there. That does not mean it is safe." }),
     a.buzz && el("p", {}, link(a.buzz.url, `Discussion on ${a.buzz.source} (${a.buzz.points} points)`)),
     el("p", {}, link(a.repo, "Source code"), " · ",
       link(`https://github.com/aehdayb-png/vibecodestore/issues/new?title=${encodeURIComponent("Report: " + a.id)}&body=${encodeURIComponent("What is wrong with this app?\n\n")}`, "Report this app")),
