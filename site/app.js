@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 let apps = [];
 let category = "";
 let note = "";
-let section = "all";
+const ALT = "@alt";  // sidebar entry that is not a category
 let limit = 120;  // cards shown before "Show more"
 
 // Saved apps and last visit live only in this browser; storage can be blocked, so never rely on it.
@@ -135,9 +135,9 @@ function show(a) {
 function renderCategories(pool) {
   const counts = {};
   for (const a of pool) counts[a.category] = (counts[a.category] || 0) + 1;
-  if (category && !counts[category]) counts[category] = 0;
+  if (category && category !== ALT && !counts[category]) counts[category] = 0;
   const names = Object.keys(counts).sort((x, y) => (x === "Other") - (y === "Other") || x.localeCompare(y));
-  $("categories").replaceChildren(...[["", "All apps", pool.length], ...names.map((n) => [n, n, counts[n]])].map(([value, text, n]) =>
+  $("categories").replaceChildren(...[["", "All apps", pool.length], [ALT, "⇄ Alternatives", pool.filter(alternativeTo).length], ...names.map((n) => [n, n, counts[n]])].map(([value, text, n]) =>
     el("button", { className: value === category ? "cat active" : "cat", onclick: () => { category = value; limit = 120; render(); } },
       el("span", { textContent: text }), el("span", { textContent: n }))));
 }
@@ -148,10 +148,10 @@ function render() {
   const key = $("sort").value;
   const onlySaved = $("saved").checked;
   const pool = apps.filter((a) => (onlySaved ? saved.has(a.id) : !$("ready").checked || a.downloads.length) &&
-    (section === "all" || alternativeTo(a)) && (!$("new").checked || isNew(a)) && (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
+    (!$("new").checked || isNew(a)) && (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
   renderCategories(pool);
   const list = pool
-    .filter((a) => !category || a.category === category)
+    .filter((a) => !category || (category === ALT ? alternativeTo(a) : a.category === category))
     .sort((x, y) => (key === "updated" || key === "added" ? (y[key] || "").localeCompare(x[key] || "") || y.stars - x.stars : (y[key] ?? -Infinity) - (x[key] ?? -Infinity) || y.stars - x.stars));
   const top = list[0];
   $("featured").replaceChildren(...(top ? [el("button", { className: "hero", onclick: () => show(top) },
@@ -164,7 +164,6 @@ function render() {
   $("status").textContent = `${list.length} apps${$("ready").checked && !onlySaved ? " ready to install (untick the box to see all)" : ""}${note}`;
   $("more").hidden = list.length <= limit;
   window.shown = list;
-  for (const b of $("sections").children) b.className = b.dataset.section === section ? "active" : "";
   $("grid").replaceChildren(...list.slice(0, limit).map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
       icon(a),
@@ -182,7 +181,6 @@ $("surprise").onclick = () => {
   const pool = (window.shown || []).filter((a) => a.downloads.length);
   if (pool.length) show(pool[Math.floor(Math.random() * pool.length)]);
 };
-for (const b of $("sections").children) b.onclick = () => { section = b.dataset.section; category = ""; limit = 120; render(); };
 ["q", "platform", "sort", "ready", "new", "saved"].forEach((id) => $(id).addEventListener("input", () => { limit = 120; render(); }));
 $("more").onclick = () => { limit += 120; render(); };
 fetch("catalog.json")
