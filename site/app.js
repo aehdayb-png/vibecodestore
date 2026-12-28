@@ -109,6 +109,7 @@ function show(a) {
   paint();
   const close = el("button", { textContent: "Close", onclick: () => $("detail").close() });
   $("detail").replaceChildren(...[
+    el("button", { className: "x", textContent: "✕", ariaLabel: "Close", onclick: () => $("detail").close() }),
     el("h2", { textContent: a.name }),
     el("p", { className: "meta", textContent: `by ${a.author} · ${stats(a)} · ${a.license || "no license"}` }),
     heart,
@@ -135,6 +136,7 @@ function show(a) {
   ].filter(Boolean));
   history.replaceState(null, "", "#app=" + a.id);
   if (!$("detail").open) $("detail").showModal();
+  $("detail").scrollTop = 0;
 }
 
 // A shared link such as .../#app=owner/name opens that app.
@@ -154,7 +156,7 @@ function renderCategories(pool) {
   if (category && category !== ALT && !counts[category]) counts[category] = 0;
   const names = Object.keys(counts).sort((x, y) => (x === "Other") - (y === "Other") || x.localeCompare(y));
   $("categories").replaceChildren(...[["", "All apps", pool.length], [ALT, "⇄ Alternatives", pool.filter(alternativeTo).length], ...names.map((n) => [n, n, counts[n]])].map(([value, text, n]) =>
-    el("button", { className: value === category ? "cat active" : "cat", onclick: () => { category = value; limit = 120; render(); } },
+    el("button", { className: value === category ? "cat active" : "cat", onclick: () => { category = value; limit = 120; document.querySelector("aside").classList.remove("open"); render(); } },
       el("span", { textContent: text }), el("span", { textContent: n }))));
 }
 
