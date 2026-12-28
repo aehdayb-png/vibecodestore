@@ -1,6 +1,6 @@
 :root { color-scheme: dark; --bg:#10141c; --card:#1a212d; --fg:#e8ecf3; --dim:#9aa6b8; --accent:#4f9cff; }
 * { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 1400px; padding: 20px 32px; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif; }
+body { margin: 0 auto; max-width: 2000px; padding: 20px 32px; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif; }
 header { display: flex; gap: 16px; align-items: center; padding-bottom: 16px; border-bottom: 1px solid #2c3647; }
 #q { width: min(420px, 100%); }
 .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; margin-top: 20px; }

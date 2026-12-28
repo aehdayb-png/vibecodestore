@@ -25,7 +25,8 @@ CATEGORIES = {
     "Games": "game games gaming puzzle arcade rpg chess emulator",
     "Music & Audio": "music audio song songs spotify podcast synth midi mp3 sound voice tts speech transcription",
     "Video & Photo": "video videos photo photos image images camera youtube screenshot wallpaper gif drawing",
-    "Network & Security": "network networking vpn proxy dns wifi firewall security privacy password encryption ssh",
+    "Network & Security": "network networking vpn proxy dns wifi firewall security privacy password encryption ssh pentest penetration hacking",
+    "Browsers": "browser browsers web-browser chromium",
     "System & OS": "os operating-system kernel linux-distro system driver disk backup cleaner launcher file-manager monitor coreutils",
     "Productivity": "productivity todo notes note calendar task tasks habit pomodoro planner email clipboard markdown",
     "Education": "education learn learning study flashcards course quiz language-learning",
@@ -33,6 +34,12 @@ CATEGORIES = {
     "Health & Fitness": "health fitness workout diet sleep meditation nutrition",
     "Developer Tools": "developer devtools cli sdk api ide terminal git database framework library mcp code kubernetes docker container compiler sdk simulation deployment",
     "AI & Chat": "ai llm llms chatbot chat agent agents gpt claude gemini machine-learning deep-learning",
+}
+# Looser hints, used only when nothing above matched, to keep "Other" small.
+FALLBACK = {
+    "AI & Chat": "model models inference huggingface embedding embeddings prompt prompts skill skills",
+    "Developer Tools": "react vue svelte angular typescript javascript python rust golang web frontend backend server engine "
+                       "build builds runtime action actions automation testing debugger programming software package",
 }
 # Discovery topics say how a repo was made, not what it does.
 IGNORED = re.compile(r"(vibe[- ]?cod\w*|built[- ]with[- ]\w+|ai[- ]generated|claude[- ]code)")
@@ -44,6 +51,8 @@ def category_of(repo):
         # "deep learning" is AI rather than education; a "design system" is not an operating system.
         text = re.sub(r"\b(machine|deep|reinforcement)[- ]learning\b", r"\1-learning", text)
         text = re.sub(r"\bdesign[- ]systems?\b", "library", text)
+        # "runs in your browser" does not make something a browser.
+        text = re.sub(r"\b(in (the|a|your) browser|browser[- ](automation|extension|based))\b", " ", text)
         whole = set(re.findall(r"[a-z0-9-]+", text))
         parts = set(re.findall(r"[a-z0-9]+", re.sub(r"\b\w+-learning\b", " ", text)))
         return whole | parts
@@ -55,7 +64,12 @@ def category_of(repo):
         keys = set(keywords.split())
         scores[category] = 2 * len(keys & topics) + len(keys & prose)
     best = max(scores, key=scores.get)
-    return best if scores[best] else "Other"
+    if scores[best]:
+        return best
+    for category, keywords in FALLBACK.items():
+        if set(keywords.split()) & (topics | prose):
+            return category
+    return "Other"
 
 
 def get(path):

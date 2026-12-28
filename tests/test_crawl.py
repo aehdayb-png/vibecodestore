@@ -51,6 +51,13 @@ class CrawlTest(unittest.TestCase):
         for text, expected in cases.items():
             self.assertEqual(crawl.category_of({"name": "x", "description": text}), expected, text)
 
+    def test_browsers_and_fallback(self):
+        cases = {"Free Chromium browser": "Browsers", "Open source pentest harness": "Network & Security",
+                 "Async state management for React": "Developer Tools", "https://huggingface.co/x": "AI & Chat",
+                 "A music player that runs in your browser": "Music & Audio", "Something nice": "Other"}
+        for text, expected in cases.items():
+            self.assertEqual(crawl.category_of({"name": "x", "description": text}), expected, text)
+
     def test_screenshot(self):
         md = '![build](https://img.shields.io/x.svg) <img src="assets/logo.png"> ![a](docs/one.png) <img alt="Demo" src="docs/two.gif">'
         base = "https://raw.githubusercontent.com/a/b/main/README.md"

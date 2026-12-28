@@ -113,6 +113,8 @@ function render() {
       a.buzz && el("span", { className: "meta", textContent: `Talked about on ${a.buzz.source}` }))));
 }
 
+// Start with downloads that run on the visitor's computer or phone.
+if (myPlatform() !== "Website") $("platform").value = myPlatform();
 ["q", "platform", "sort", "ready"].forEach((id) => $(id).addEventListener("input", render));
 fetch("catalog.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
