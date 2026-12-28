@@ -69,10 +69,40 @@ class CrawlTest(unittest.TestCase):
         for url in ("https://github.com/a/b/issues/1", "https://gist.github.com/a/b", "https://github.com/sponsors/x", None):
             self.assertIsNone(crawl.repo_from_url(url), url)
 
-    def test_pick_order_and_limit(self):
-        hot = {"m/m": ("m/m", {"month": 1}), "w/w": ("w/w", {"week": 1})}
-        buzz = {"s/s": ("s/s", {"points": 9})}
-        self.assertEqual([k for k, _ in crawl.pick(hot, buzz)], ["w/w", "s/s", "m/m"])
+    def test_new_apps_stack_on_old_ones(self):
+        import json, tempfile, unittest.mock as mock
+        old = {"id": "o/old", "category": "Other", "added": "2026-01-01", "week": 5, "updated": "x", "shot": None}
+        new = {**REPO, "full_name": "n/new"}
+        with tempfile.TemporaryDirectory() as tmp:
+            os.mkdir(os.path.join(tmp, "site"))
+            with open(os.path.join(tmp, "curated.json"), "w") as f:
+                f.write("{}")
+
+            def run(fetch):
+                with mock.patch.multiple(crawl, ROOT=tmp, previous_apps=lambda: {"o/old": dict(old)},
+                                         trending=lambda: {"n/new": {"week": 9}}, social=lambda now: {},
+                                         popular=lambda *a: {}, fetch_app=fetch):
+                    crawl.main()
+                with open(os.path.join(tmp, "site", "catalog.json")) as f:
+                    return {a["id"]: a for a in json.load(f)["apps"]}
+
+            apps = run(lambda name, repo, prev: None if name == "gone" else crawl.to_app({**new, "full_name": name}, None))
+            self.assertEqual(set(apps), {"o/old", "n/new"})
+            self.assertEqual(apps["o/old"]["added"], "2026-01-01")
+
+            def limited(*a):
+                raise crawl.urllib.error.HTTPError("u", 403, "", None, None)
+            apps = run(limited)  # out of quota: old apps stay, stale weekly number is cleared
+            self.assertEqual(list(apps), ["o/old"])
+            self.assertIsNone(apps["o/old"]["week"])
+
+    def test_trim_keeps_trending(self):
+        apps = [{"id": "old", "added": "1"}, {"id": "hot", "added": "0", "week": 1}, {"id": "new", "added": "2"}]
+        limit, crawl.MAX_CATALOG = crawl.MAX_CATALOG, 2
+        try:
+            self.assertEqual([a["id"] for a in crawl.trim(apps)], ["hot", "new"])
+        finally:
+            crawl.MAX_CATALOG = limit
 
     def test_bad_homepages(self):
         for url in ("javascript:alert(1)", "http://insecure.example", "https://github.com/a/b", "https://www.youtube.com/x"):

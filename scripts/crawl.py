@@ -13,8 +13,9 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = "https://api.github.com"
 TRENDING_LANGUAGES = ["", "python", "typescript", "javascript", "rust", "go", "c++", "c%23", "java", "kotlin", "swift"]
-MAX_APPS = 300  # up to 3 API calls each; the Actions token allows 1000 per hour
-MIN_ON_RATE_LIMIT = 150
+NEW_PER_RUN = 300
+CALL_BUDGET = 900  # the Actions token allows 1000 API calls per hour
+MAX_CATALOG = 3000  # keeps the file the visitor downloads to a few MB
 PLATFORMS = {".exe": "Windows", ".msi": "Windows", ".apk": "Android", ".dmg": "macOS",
              ".appimage": "Linux", ".deb": "Linux", ".rpm": "Linux"}
 ZIP_HINTS = {"windows": "Windows", "win64": "Windows", "win32": "Windows",
@@ -72,7 +73,11 @@ def category_of(repo):
     return "Other"
 
 
+CALLS = {"n": 0}
+
+
 def get(path):
+    CALLS["n"] += 1
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "vibecodestore"}
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
@@ -174,24 +179,46 @@ def social(now):
     return found
 
 
-def previous_shots():
-    """Screenshots found last time, so unchanged repos do not need their README fetched again."""
+def previous_apps():
+    """The published catalog, which new apps are stacked on. Only "not found" means start empty."""
     url = os.environ.get("PREVIOUS_CATALOG_URL")
     if not url:
         return {}
     try:
-        return {a["id"].lower(): (a["updated"], a["shot"]) for a in fetch_json(url)["apps"] if "shot" in a}
-    except (OSError, ValueError, KeyError, TypeError) as e:
-        print(f"no previous catalog: {e}", file=sys.stderr)
-        return {}
+        return {a["id"].lower(): a for a in fetch_json(url)["apps"]}
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return {}
+        raise  # fail the build rather than wipe everything collected so far
 
 
-def pick(hot, buzz):
-    """Order repos for the size limit: trending today/this week, then social, then this month."""
-    fresh = [k for k, (_, g) in hot.items() if "today" in g or "week" in g or not g]
-    shared = sorted(buzz, key=lambda k: -buzz[k][1]["points"])
-    names = {**{k: v[0] for k, v in buzz.items()}, **{k: v[0] for k, v in hot.items()}}
-    return [(k, names[k]) for k in list(dict.fromkeys(fresh + shared + list(hot)))[:MAX_APPS]]
+def popular(now, known, wanted):
+    """Popular, recently active repos not listed yet, walking down the star ranking."""
+    since = (now - dt.timedelta(days=90)).date()
+    found, ceiling = {}, None
+    while len(found) < wanted:
+        stars = f"100..{ceiling}" if ceiling else ">=100"
+        query = urllib.parse.quote(f"stars:{stars} pushed:>{since} archived:false fork:false")
+        for page in range(1, 11):  # search returns at most 1000 results per query
+            items = get(f"/search/repositories?q={query}&sort=stars&per_page=100&page={page}")["items"]
+            time.sleep(2.5)  # search limit: 30 per minute
+            for repo in items:
+                key = repo["full_name"].lower()
+                if key not in known and len(found) < wanted:
+                    found[key] = repo
+            if len(found) >= wanted or len(items) < 100:
+                break
+        if not items or len(items) < 100 or items[-1]["stargazers_count"] == ceiling:
+            break
+        ceiling = items[-1]["stargazers_count"]
+    return found
+
+
+def trim(apps):
+    """Over the limit, drop apps that are no longer trending or shared, oldest additions first."""
+    keep = sorted(apps, key=lambda a: a.get("added") or "", reverse=True)
+    keep.sort(key=lambda a: not any(a.get(k) is not None for k in ("today", "week", "month", "social")))
+    return keep[:MAX_CATALOG]
 
 
 def web_url(repo):
@@ -248,66 +275,84 @@ def to_app(repo, release, gained=None):
     }
 
 
-def recent_popular(now):
-    """Backup when the trending pages cannot be read: popular repos created in the last 30 days."""
-    since = (now - dt.timedelta(days=30)).date()
-    query = urllib.parse.quote(f"created:>{since} stars:>100 archived:false fork:false")
-    return get(f"/search/repositories?q={query}&sort=stars&per_page=100")["items"]
+def fetch_app(full_name, repo, old):
+    """Current details for one repo, or None if it no longer exists."""
+    try:
+        repo = repo or get("/repos/" + full_name)
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 451):
+            return None
+        raise
+    release = None
+    try:
+        release = get(f"/repos/{repo['full_name']}/releases/latest")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    app = to_app(repo, release)
+    same = old and "shot" in old and old.get("updated") == app["updated"]
+    app["shot"] = old["shot"] if same else screenshot(repo["full_name"])
+    return app
 
 
 def main():
     with open(os.path.join(ROOT, "curated.json")) as f:
         config = json.load(f)
     now = dt.datetime.now(dt.timezone.utc)
+    stamp = now.isoformat()
     blocked = {n.lower() for n in config.get("exclude", [])}
     overrides = {k.lower(): v for k, v in config.get("categories", {}).items()}
+    catalog = {k: v for k, v in previous_apps().items() if k not in blocked}
     hot = {k.lower(): (k, v) for k, v in trending().items() if k.lower() not in blocked}
-    repos, backup = {}, not hot
-    if backup:
-        print("WARNING: no trending data, using recently created popular repos", file=sys.stderr)
-        for r in recent_popular(now):
-            key = r["full_name"].lower()
-            if key not in blocked:
-                repos[key] = r
+    backup = not hot
     for full_name in config.get("include", []):
         hot.setdefault(full_name.lower(), (full_name, {}))
     buzz = {k: v for k, v in social(now).items() if k not in blocked}
-    chosen = pick(hot, buzz)
-    chosen += [(k, r["full_name"]) for k, r in repos.items() if k not in dict(chosen)]  # backup list
-    old_shots = previous_shots()
-    apps = []
-    for key, full_name in chosen:
-        try:
+    names = {**{k: v[0] for k, v in buzz.items()}, **{k: v[0] for k, v in hot.items()}}
+    added = updated = 0
+    try:
+        # New apps first: trending, then shared, then popular ones to fill the batch.
+        fresh = [k for k in dict.fromkeys([*hot, *buzz]) if k not in catalog][:NEW_PER_RUN]
+        queue = [(k, names[k], None) for k in fresh]
+        if len(queue) < NEW_PER_RUN:
             try:
-                repo = repos.get(key) or get("/repos/" + full_name)
-            except urllib.error.HTTPError as e:
-                if e.code in (404, 451):
-                    continue
-                raise
-            release = None
-            try:
-                release = get(f"/repos/{repo['full_name']}/releases/latest")
-            except urllib.error.HTTPError as e:
-                if e.code != 404:
-                    raise
-        except urllib.error.HTTPError as e:
-            # Out of API quota: publish what we have if it is a decent size, else keep the old site.
-            if e.code in (403, 429) and len(apps) >= MIN_ON_RATE_LIMIT:
-                print(f"rate limited after {len(apps)} apps", file=sys.stderr)
+                more = popular(now, set(catalog) | set(fresh) | blocked, NEW_PER_RUN - len(queue))
+                queue += [(k, r["full_name"], r) for k, r in more.items()]
+            except urllib.error.URLError as e:  # still add the trending ones
+                print(f"popular search failed: {e}", file=sys.stderr)
+        # Then refresh listed apps with whatever budget is left, trending and longest unchecked first.
+        stale = sorted(catalog, key=lambda k: (k not in names, catalog[k].get("checked") or ""))
+        queue += [(k, catalog[k]["id"], None) for k in stale]
+        for key, full_name, repo in queue:
+            if CALLS["n"] >= CALL_BUDGET:
                 break
+            old = catalog.get(key)
+            app = fetch_app(full_name, repo, old)
+            if app is None:
+                catalog.pop(key, None)
+                continue
+            app["added"], app["checked"] = (old or {}).get("added") or stamp, stamp
+            catalog[key] = app
+            added, updated = added + (not old), updated + bool(old)
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429) or not catalog:
             raise
-        app = to_app(repo, release, hot.get(key, (None, None))[1])
-        app["category"] = overrides.get(key, app["category"])
+        print(f"rate limited, keeping what we have: HTTP {e.code}", file=sys.stderr)
+    # Trending and social numbers only describe this run, so reset them on every app.
+    for key, app in catalog.items():
+        gained = hot.get(key, (None, {}))[1]
+        for period in ("today", "week", "month"):
+            app[period] = gained.get(period)
         app["buzz"] = buzz.get(key, (None, None))[1]
         app["social"] = app["buzz"]["points"] if app["buzz"] else None
-        old = old_shots.get(key)
-        app["shot"] = old[1] if old and old[0] == app["updated"] else screenshot(repo["full_name"])
-        apps.append(app)
+        app["category"] = overrides.get(key, app["category"])
+        app.setdefault("added", "")
+    apps = trim(catalog.values())
     if not apps:
         sys.exit("no apps found; keeping the previous deployment")
     with open(os.path.join(ROOT, "site", "catalog.json"), "w") as f:
-        json.dump({"generated": now.isoformat(), "backup": backup, "apps": apps}, f)
-    print(f"{len(apps)} apps written, {len(hot)} trending, {len(buzz)} shared on social")
+        json.dump({"generated": stamp, "backup": backup, "apps": apps}, f)
+    print(f"{len(apps)} apps written: {added} new, {updated} refreshed, {CALLS['n']} API calls")
 
 
 if __name__ == "__main__":

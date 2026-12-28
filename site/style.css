@@ -43,3 +43,5 @@ aside .check { flex-direction: row; align-items: center; }
 dialog { max-height: 90vh; }
 .os { display: flex; flex-direction: column; gap: 8px; }
 .os h3 { margin: 8px 0 0; font-size: 15px; }
+#more { display: block; margin: 20px auto; cursor: pointer; }
+#more[hidden] { display: none; }

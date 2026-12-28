@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 let apps = [];
 let category = "";
 let note = "";
+let limit = 120;  // cards shown before "Show more"
 
 // All repo data is untrusted: build nodes with textContent, never innerHTML.
 function el(tag, props = {}, ...kids) {
@@ -81,7 +82,7 @@ function renderCategories(pool) {
   if (category && !counts[category]) counts[category] = 0;
   const names = Object.keys(counts).sort((x, y) => (x === "Other") - (y === "Other") || x.localeCompare(y));
   $("categories").replaceChildren(...[["", "All apps", pool.length], ...names.map((n) => [n, n, counts[n]])].map(([value, text, n]) =>
-    el("button", { className: value === category ? "cat active" : "cat", onclick: () => { category = value; render(); } },
+    el("button", { className: value === category ? "cat active" : "cat", onclick: () => { category = value; limit = 120; render(); } },
       el("span", { textContent: text }), el("span", { textContent: n }))));
 }
 
@@ -93,7 +94,7 @@ function render() {
   renderCategories(pool);
   const list = pool
     .filter((a) => !category || a.category === category)
-    .sort((x, y) => (key === "updated" ? y.updated.localeCompare(x.updated) : (y[key] ?? -Infinity) - (x[key] ?? -Infinity) || y.stars - x.stars));
+    .sort((x, y) => (key === "updated" || key === "added" ? (y[key] || "").localeCompare(x[key] || "") || y.stars - x.stars : (y[key] ?? -Infinity) - (x[key] ?? -Infinity) || y.stars - x.stars));
   const top = list[0];
   $("featured").replaceChildren(...(top ? [el("button", { className: "hero", onclick: () => show(top) },
     icon(top),
@@ -103,7 +104,8 @@ function render() {
       el("span", { textContent: top.description }),
       el("span", { className: "meta", textContent: `${stats(top)} · ${badge(top)}` })))] : []));
   $("status").textContent = `${list.length} apps${$("ready").checked ? " ready to install (untick the box to see all)" : ""}${note}`;
-  $("grid").replaceChildren(...list.map((a) =>
+  $("more").hidden = list.length <= limit;
+  $("grid").replaceChildren(...list.slice(0, limit).map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
       icon(a),
       el("strong", { textContent: a.name }),
@@ -113,12 +115,13 @@ function render() {
       a.buzz && el("span", { className: "meta", textContent: `Talked about on ${a.buzz.source}` }))));
 }
 
-["q", "platform", "sort", "ready"].forEach((id) => $(id).addEventListener("input", render));
+["q", "platform", "sort", "ready"].forEach((id) => $(id).addEventListener("input", () => { limit = 120; render(); }));
+$("more").onclick = () => { limit += 120; render(); };
 fetch("catalog.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then((c) => {
     apps = c.apps;
-    note = ` · updated ${new Date(c.generated).toLocaleString("en-GB")}` + (c.backup ? " · GitHub trending unavailable, showing popular new repos" : "");
+    note = ` · updated ${new Date(c.generated).toLocaleString("en-GB")}` + (c.backup ? " · GitHub trending unavailable" : "");
     render();
   })
   .catch(() => { $("status").textContent = "Catalog not available yet. Run the deploy workflow."; });

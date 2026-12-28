@@ -7,7 +7,7 @@ Repos with a release installer get a direct download; the rest offer the source 
 1. Settings → Pages → Source: **GitHub Actions**
 2. Actions → "Refresh catalog and deploy" → Run workflow
 
-Refreshes every 6 hours. Add or block repos, or fix categories, in `curated.json`
+Updates every 6 hours, adding up to 300 new apps to the ones already listed (3000 maximum). Add or block repos, or fix categories, in `curated.json`
 (`"include"`, `"exclude"`, `"categories": {"owner/name": "Games"}`).
 
 ## Run locally
