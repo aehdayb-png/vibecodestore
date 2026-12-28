@@ -192,16 +192,12 @@ def social(now):
 
 
 def previous_apps():
-    """The published catalog, which new apps are stacked on. Only "not found" means start empty."""
+    """The published catalog, which new apps are stacked on. Any failure to read it stops the build."""
     url = os.environ.get("PREVIOUS_CATALOG_URL")
     if not url:
         return {}
-    try:
-        return {a["id"].lower(): a for a in fetch_json(url)["apps"]}
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return {}
-        raise  # fail the build rather than wipe everything collected so far
+    # No "start empty" on errors (a 404 during a domain move would wipe everything collected so far).
+    return {a["id"].lower(): a for a in fetch_json(url)["apps"]}
 
 
 def popular(now, known, wanted):

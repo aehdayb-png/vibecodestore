@@ -116,6 +116,14 @@ class CrawlTest(unittest.TestCase):
         with mock.patch.object(crawl.urllib.request, "urlopen", side_effect=replies), mock.patch.object(crawl.time, "sleep"):
             self.assertEqual(crawl.get("/x"), {"ok": 1})
 
+    def test_missing_previous_catalog_stops_the_build(self):
+        import unittest.mock as mock
+        error = crawl.urllib.error.HTTPError("u", 404, "", None, None)
+        with mock.patch.dict(os.environ, {"PREVIOUS_CATALOG_URL": "https://x.example/c.json"}), \
+                mock.patch.object(crawl, "fetch_json", side_effect=error):
+            with self.assertRaises(crawl.urllib.error.HTTPError):
+                crawl.previous_apps()
+
     def test_bad_homepages(self):
         for url in ("javascript:alert(1)", "http://insecure.example", "https://github.com/a/b", "https://www.youtube.com/x"):
             self.assertIsNone(crawl.web_url({"homepage": url}), url)
