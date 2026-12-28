@@ -1,6 +1,7 @@
 """Build site/catalog.json: GitHub trending and socially shared repos, with direct download links."""
 import base64
 import datetime as dt
+import http.client
 import json
 import os
 import re
@@ -81,8 +82,16 @@ def get(path):
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "vibecodestore"}
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
-    with urllib.request.urlopen(urllib.request.Request(API + path, headers=headers), timeout=30) as r:
-        return json.load(r)
+    for attempt in (1, 2, 3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(API + path, headers=headers), timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError:
+            raise  # a real answer from GitHub; callers handle it
+        except (OSError, http.client.HTTPException):  # dropped connection or timeout
+            if attempt == 3:
+                raise
+            time.sleep(5 * attempt)
 
 
 def platform_of(filename):
@@ -257,7 +266,7 @@ def screenshot(full_name):
         readme = get(f"/repos/{full_name}/readme")
         text = base64.b64decode(readme["content"]).decode("utf-8", "replace")
         return screenshot_from(text, readme["download_url"])
-    except (urllib.error.URLError, KeyError, TypeError, ValueError) as e:
+    except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError) as e:
         print(f"no screenshot for {full_name}: {e}", file=sys.stderr)  # optional, never fails the build
         return None
 
@@ -318,7 +327,7 @@ def main():
             try:
                 more = popular(now, set(catalog) | set(fresh) | blocked, NEW_PER_RUN - len(queue))
                 queue += [(k, r["full_name"], r) for k, r in more.items()]
-            except urllib.error.URLError as e:  # still add the trending ones
+            except (OSError, http.client.HTTPException) as e:  # still add the trending ones
                 print(f"popular search failed: {e}", file=sys.stderr)
         # Then refresh listed apps with whatever budget is left, trending and longest unchecked first.
         stale = sorted(catalog, key=lambda k: (k not in names, catalog[k].get("checked") or ""))
@@ -327,7 +336,13 @@ def main():
             if CALLS["n"] >= CALL_BUDGET:
                 break
             old = catalog.get(key)
-            app = fetch_app(full_name, repo, old)
+            try:
+                app = fetch_app(full_name, repo, old)
+            except urllib.error.HTTPError:
+                raise
+            except (OSError, http.client.HTTPException) as e:  # skip one repo, not the whole update
+                print(f"skip {full_name}: {e}", file=sys.stderr)
+                continue
             if app is None:
                 catalog.pop(key, None)
                 continue

@@ -104,6 +104,12 @@ class CrawlTest(unittest.TestCase):
         finally:
             crawl.MAX_CATALOG = limit
 
+    def test_retries_dropped_connection(self):
+        import io, unittest.mock as mock
+        replies = [crawl.http.client.RemoteDisconnected("x"), io.BytesIO(b'{"ok": 1}')]
+        with mock.patch.object(crawl.urllib.request, "urlopen", side_effect=replies), mock.patch.object(crawl.time, "sleep"):
+            self.assertEqual(crawl.get("/x"), {"ok": 1})
+
     def test_bad_homepages(self):
         for url in ("javascript:alert(1)", "http://insecure.example", "https://github.com/a/b", "https://www.youtube.com/x"):
             self.assertIsNone(crawl.web_url({"homepage": url}), url)
