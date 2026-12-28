@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 let apps = [];
 let category = "";
 let note = "";
+let section = "all";
 let limit = 120;  // cards shown before "Show more"
 
 // Saved apps and last visit live only in this browser; storage can be blocked, so never rely on it.
@@ -21,9 +22,6 @@ function warnings(a) {
   if (a.stars < 200) found.push("Little-known project");
   return found;
 }
-// Best guess: has a normal installer and is not described as a developer or typing-commands tool.
-const realApp = (a) => a.downloads.some((d) => /\.(exe|msi|dmg|apk|appimage|deb|rpm)$/i.test(d.name)) &&
-  !/\b(cli|command[- ]line|terminal|tui|library|framework|sdk|toolkit|api|plugin)\b/i.test(`${a.name} ${a.description}`);
 function alternativeTo(a) {
   const text = a.description || "";
   const m = text.match(/\b[Aa]lternative (?:to|for) ((?:[A-Z][\w.+]*)(?: [A-Z][\w.+]*)?)/) || text.match(/\b([A-Z][\w.+]*)[- ][Aa]lternative\b/);
@@ -150,7 +148,7 @@ function render() {
   const key = $("sort").value;
   const onlySaved = $("saved").checked;
   const pool = apps.filter((a) => (onlySaved ? saved.has(a.id) : !$("ready").checked || a.downloads.length) &&
-    (!$("real").checked || realApp(a)) && (!$("alt").checked || alternativeTo(a)) && (!$("new").checked || isNew(a)) && (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
+    (section === "all" || alternativeTo(a)) && (!$("new").checked || isNew(a)) && (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
   renderCategories(pool);
   const list = pool
     .filter((a) => !category || a.category === category)
@@ -166,6 +164,7 @@ function render() {
   $("status").textContent = `${list.length} apps${$("ready").checked && !onlySaved ? " ready to install (untick the box to see all)" : ""}${note}`;
   $("more").hidden = list.length <= limit;
   window.shown = list;
+  for (const b of $("sections").children) b.className = b.dataset.section === section ? "active" : "";
   $("grid").replaceChildren(...list.slice(0, limit).map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
       icon(a),
@@ -183,7 +182,8 @@ $("surprise").onclick = () => {
   const pool = (window.shown || []).filter((a) => a.downloads.length);
   if (pool.length) show(pool[Math.floor(Math.random() * pool.length)]);
 };
-["q", "platform", "sort", "ready", "real", "alt", "new", "saved"].forEach((id) => $(id).addEventListener("input", () => { limit = 120; render(); }));
+for (const b of $("sections").children) b.onclick = () => { section = b.dataset.section; category = ""; limit = 120; render(); };
+["q", "platform", "sort", "ready", "new", "saved"].forEach((id) => $(id).addEventListener("input", () => { limit = 120; render(); }));
 $("more").onclick = () => { limit += 120; render(); };
 fetch("catalog.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
