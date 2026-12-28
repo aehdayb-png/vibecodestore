@@ -4,6 +4,33 @@ let category = "";
 let note = "";
 let limit = 120;  // cards shown before "Show more"
 
+// Saved apps and last visit live only in this browser; storage can be blocked, so never rely on it.
+const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+const saved = new Set(load("saved", []));
+const visit = load("visit", {});
+if (!visit.seen) visit.since = new Date().toISOString();  // first visit: nothing counts as new
+else if (Date.now() - Date.parse(visit.seen) > 30 * 60 * 1000) visit.since = visit.seen;  // reloads keep the NEW marks
+visit.seen = new Date().toISOString();
+save("visit", visit);
+const isNew = (a) => Boolean(a.added) && Date.parse(a.added) > Date.parse(visit.since);
+
+function warnings(a) {
+  const found = [];
+  if (a.created && Date.now() - Date.parse(a.created) < 30 * 86400000) found.push("Brand new project");
+  if (a.stars < 200) found.push("Little-known project");
+  return found;
+}
+// Best guess: has a normal installer and is not described as a developer or typing-commands tool.
+const realApp = (a) => a.downloads.some((d) => /\.(exe|msi|dmg|apk|appimage|deb|rpm)$/i.test(d.name)) &&
+  !/\b(cli|command[- ]line|terminal|tui|library|framework|sdk|toolkit|api|plugin)\b/i.test(`${a.name} ${a.description}`);
+function alternativeTo(a) {
+  const text = a.description || "";
+  const m = text.match(/\b[Aa]lternative (?:to|for) ((?:[A-Z][\w.+]*)(?: [A-Z][\w.+]*)?)/) || text.match(/\b([A-Z][\w.+]*)[- ][Aa]lternative\b/);
+  return m && !/^(open|source|free|a|an|the|local|native|modern|private|better|an?other|oss|foss|lightweight|fast|self)$/i.test(m[1].split(" ")[0])
+    ? m[1].replace(/\.$/, "") : null;
+}
+
 // All repo data is untrusted: build nodes with textContent, never innerHTML.
 function el(tag, props = {}, ...kids) {
   const node = Object.assign(document.createElement(tag), props);
@@ -43,6 +70,24 @@ function fileLabel(d) {
   return `${chip || "Download"} · .${type} · ${size(d.size)}`;
 }
 
+// The single file most likely to work on this computer or phone.
+function bestFile(a) {
+  const mine = myPlatform();
+  const types = [".exe", ".msi", ".dmg", ".appimage", ".deb", ".apk", ".rpm"];
+  const score = (d) => {
+    const n = d.name.toLowerCase();
+    const type = types.findIndex((t) => n.endsWith(t));
+    const wrongChip = /arm64|aarch64/.test(n) !== (mine === "macOS" || mine === "Android");
+    return (type < 0 ? 20 : type) + (wrongChip ? 100 : 0) + (/debug|portable|symbols/.test(n) ? 50 : 0);
+  };
+  return a.downloads.filter((d) => d.platform === mine).sort((x, y) => score(x) - score(y))[0];
+}
+
+function fileRow(d) {
+  const button = Object.assign(link(d.url, fileLabel(d), "btn alt"), { title: d.name });
+  return d.sha256 ? el("div", { className: "row" }, button, link(`https://www.virustotal.com/gui/file/${d.sha256}`, "Virus check")) : button;
+}
+
 // One section per system, the visitor's own system first, common PCs before ARM.
 function downloadGroups(a) {
   const mine = myPlatform();
@@ -53,22 +98,35 @@ function downloadGroups(a) {
     if (!files.length) return null;
     return el("section", { className: "os" },
       el("h3", { textContent: platform }),
-      ...files.map((d) => Object.assign(link(d.url, fileLabel(d), "btn"), { title: d.name })));
+      ...files.map(fileRow));
   }).filter(Boolean);
 }
 
 function show(a) {
+  const best = bestFile(a);
+  const groups = downloadGroups(a);
+  const heart = el("button", { className: "heart" });
+  const paint = () => { heart.textContent = saved.has(a.id) ? "♥ Saved" : "♡ Save"; };
+  heart.onclick = () => { saved.has(a.id) ? saved.delete(a.id) : saved.add(a.id); save("saved", [...saved]); paint(); render(); };
+  paint();
   const close = el("button", { textContent: "Close", onclick: () => $("detail").close() });
   $("detail").replaceChildren(...[
     el("h2", { textContent: a.name }),
     el("p", { className: "meta", textContent: `by ${a.author} · ${stats(a)} · ${a.license || "no license"}` }),
+    heart,
+    warnings(a).length && el("p", { className: "caution", textContent: `Take care: ${warnings(a).join(", ").toLowerCase()}.` }),
     el("p", { textContent: a.description }),
     a.shot && el("img", { className: "shot", src: a.shot, alt: `Screenshot of ${a.name}`, referrerPolicy: "no-referrer", onerror: (e) => e.target.remove() }),
     el("div", { className: "actions" },
-      a.web && link(a.web, "Visit website", "btn"),
-      ...downloadGroups(a),
+      best && Object.assign(link(best.url, `Download for ${best.platform} (${size(best.size)})`, "btn big"), { title: best.name }),
+      best && el("p", { className: "meta", textContent: fileLabel(best) }),
+      best && best.sha256 && link(`https://www.virustotal.com/gui/file/${best.sha256}`, "Virus check this file on VirusTotal"),
+      best && el("details", {}, el("summary", { textContent: "Other versions" }), ...groups),
+      ...(best ? [] : groups),
+      a.web && link(a.web, "Visit website", "btn alt"),
       link(a.source, "Download source code (ZIP)", a.downloads.length ? "btn alt" : "btn")),
     !a.downloads.length && el("p", { className: "meta", textContent: "No ready installer. The ZIP is source code and needs setup before it runs." }),
+    a.downloads.some((d) => d.sha256) && el("p", { className: "meta", textContent: "If VirusTotal has no result, the file has not been scanned there. That does not mean it is safe." }),
     a.buzz && el("p", {}, link(a.buzz.url, `Discussion on ${a.buzz.source} (${a.buzz.points} points)`)),
     el("p", {}, link(a.repo, "Source code")),
     close,
@@ -90,7 +148,9 @@ function render() {
   const q = $("q").value.trim().toLowerCase();
   const p = $("platform").value;
   const key = $("sort").value;
-  const pool = apps.filter((a) => (!$("ready").checked || a.downloads.length) && (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
+  const onlySaved = $("saved").checked;
+  const pool = apps.filter((a) => (onlySaved ? saved.has(a.id) : !$("ready").checked || a.downloads.length) &&
+    (!$("real").checked || realApp(a)) && (!$("alt").checked || alternativeTo(a)) && (!$("new").checked || isNew(a)) && (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
   renderCategories(pool);
   const list = pool
     .filter((a) => !category || a.category === category)
@@ -103,19 +163,27 @@ function render() {
       el("strong", { textContent: top.name }),
       el("span", { textContent: top.description }),
       el("span", { className: "meta", textContent: `${stats(top)} · ${badge(top)}` })))] : []));
-  $("status").textContent = `${list.length} apps${$("ready").checked ? " ready to install (untick the box to see all)" : ""}${note}`;
+  $("status").textContent = `${list.length} apps${$("ready").checked && !onlySaved ? " ready to install (untick the box to see all)" : ""}${note}`;
   $("more").hidden = list.length <= limit;
+  window.shown = list;
   $("grid").replaceChildren(...list.slice(0, limit).map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
       icon(a),
-      el("strong", { textContent: a.name }),
+      el("strong", { textContent: `${saved.has(a.id) ? "♥ " : ""}${a.name}` }),
+      isNew(a) && el("span", { className: "new", textContent: "NEW" }),
       el("span", { className: "meta", textContent: `${stats(a)} · ${a.category}` }),
+      alternativeTo(a) && el("span", { className: "meta", textContent: `Alternative to ${alternativeTo(a)}` }),
+      warnings(a).length && el("span", { className: "caution", textContent: warnings(a).join(" · ") }),
       el("span", { className: a.downloads.length ? "badge ready" : "badge", textContent: badge(a) }),
       el("span", { className: "desc", textContent: a.description }),
       a.buzz && el("span", { className: "meta", textContent: `Talked about on ${a.buzz.source}` }))));
 }
 
-["q", "platform", "sort", "ready"].forEach((id) => $(id).addEventListener("input", () => { limit = 120; render(); }));
+$("surprise").onclick = () => {
+  const pool = (window.shown || []).filter((a) => a.downloads.length);
+  if (pool.length) show(pool[Math.floor(Math.random() * pool.length)]);
+};
+["q", "platform", "sort", "ready", "real", "alt", "new", "saved"].forEach((id) => $(id).addEventListener("input", () => { limit = 120; render(); }));
 $("more").onclick = () => { limit += 120; render(); };
 fetch("catalog.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })

@@ -113,6 +113,9 @@ def downloads_from(release):
         if platform:
             found.append({"platform": platform, "name": a["name"], "size": a["size"],
                           "url": a["browser_download_url"], "count": a["download_count"]})
+            digest = a.get("digest") or ""
+            if re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                found[-1]["sha256"] = digest[7:]
     return found
 
 
@@ -280,7 +283,7 @@ def to_app(repo, release, gained=None):
         "stars": repo["stargazers_count"], "today": (gained or {}).get("today"), "week": (gained or {}).get("week"), "month": (gained or {}).get("month"),
         "source": repo["html_url"] + "/archive/HEAD.zip",
         "category": category_of(repo), "language": repo.get("language"), "license": (repo.get("license") or {}).get("spdx_id"),
-        "updated": repo["pushed_at"], "repo": repo["html_url"], "web": web, "downloads": downloads,
+        "updated": repo["pushed_at"], "created": repo.get("created_at"), "repo": repo["html_url"], "web": web, "downloads": downloads,
     }
 
 

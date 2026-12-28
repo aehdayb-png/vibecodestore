@@ -32,6 +32,12 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(app["downloads"][0]["platform"], "Windows")
         self.assertEqual(app["week"], 9)
 
+    def test_fingerprint(self):
+        asset = {"name": "a.exe", "size": 1, "browser_download_url": "https://x/a.exe", "download_count": 0}
+        good, bad = "a" * 64, "not-a-hash"
+        self.assertEqual(crawl.downloads_from({"assets": [{**asset, "digest": "sha256:" + good}]})[0]["sha256"], good)
+        self.assertNotIn("sha256", crawl.downloads_from({"assets": [{**asset, "digest": "sha256:" + bad}]})[0])
+
     def test_parse_trending(self):
         html = """<article class="Box-row"><a href="/login?x=1">Star</a><h2 class="h3">
           <a data-x="y" href="/own.er/re-po">own.er / re-po</a></h2><span> 1,234 stars this week</span></article>"""

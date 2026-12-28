@@ -45,3 +45,11 @@ dialog { max-height: 90vh; }
 .os h3 { margin: 8px 0 0; font-size: 15px; }
 #more { display: block; margin: 20px auto; cursor: pointer; }
 #more[hidden] { display: none; }
+.caution { color: #ffc266; font-size: 13px; }
+.new { align-self: flex-start; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #3ecf8e; color: #06101f; }
+.btn.big { font-size: 18px; padding: 16px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.row .btn { flex: 1; }
+details summary { cursor: pointer; color: var(--dim); }
+.heart, #surprise { cursor: pointer; }
+#surprise { width: 100%; margin-top: 4px; }
