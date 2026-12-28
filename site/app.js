@@ -20,6 +20,11 @@ function warnings(a) {
   const found = [];
   if (a.created && Date.now() - Date.parse(a.created) < 30 * 86400000) found.push("Brand new project");
   if (a.stars < 200) found.push("Little-known project");
+  // Labels only: the app stays listed and the visitor decides.
+  const text = `${a.name} ${a.description}`.replace(/[-_]/g, " ");
+  if (/\b(crack(s|ed|er|ing)?|keygen|activator|cheats?|aimbot|wallhack|hwid spoofer|pirated?|piracy)\b/i.test(text)) found.push("May break licences or game rules");
+  if (/\b(pentest(ing)?|penetration test(ing)?|exploits?|phishing|keylogger|stealer|ddos|anti detect|hacking)\b/i.test(text)) found.push("Hacking or security-testing tool");
+  if (/\b(nsfw|porn\w*|hentai|uncensored|adult content)\b/i.test(text)) found.push("May contain adult content");
   return found;
 }
 function alternativeTo(a) {
@@ -126,11 +131,29 @@ function show(a) {
     !a.downloads.length && el("p", { className: "meta", textContent: "No ready installer. The ZIP is source code and needs setup before it runs." }),
     a.downloads.some((d) => d.sha256) && el("p", { className: "meta", textContent: "If VirusTotal has no result, the file has not been scanned there. That does not mean it is safe." }),
     a.buzz && el("p", {}, link(a.buzz.url, `Discussion on ${a.buzz.source} (${a.buzz.points} points)`)),
-    el("p", {}, link(a.repo, "Source code")),
+    el("p", {}, link(a.repo, "Source code"), " · ",
+      link(`https://github.com/aehdayb-png/vibecodestore/issues/new?title=${encodeURIComponent("Report: " + a.id)}&body=${encodeURIComponent("What is wrong with this app?\n\n")}`, "Report this app")),
+    el("button", { textContent: "Copy link to this app", onclick: (e) => {
+      const url = location.href;
+      (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { e.target.textContent = "Link copied"; }, () => prompt("Copy this link:", url));
+    } }),
+    " ",
     close,
   ].filter(Boolean));
-  $("detail").showModal();
+  history.replaceState(null, "", "#app=" + a.id);
+  if (!$("detail").open) $("detail").showModal();
 }
+
+// A shared link such as .../#app=owner/name opens that app.
+function openFromLink() {
+  if (!location.hash.startsWith("#app=")) return;
+  const id = location.hash.slice(5).toLowerCase();
+  const app = apps.find((a) => a.id.toLowerCase() === id);
+  if (app) show(app);
+}
+$("detail").addEventListener("close", () => history.replaceState(null, "", location.pathname + location.search));
+addEventListener("hashchange", openFromLink);
+$("filters").onclick = () => document.querySelector("aside").classList.toggle("open");
 
 function renderCategories(pool) {
   const counts = {};
@@ -189,5 +212,6 @@ fetch("catalog.json")
     apps = c.apps;
     note = ` · updated ${new Date(c.generated).toLocaleString("en-GB")}` + (c.backup ? " · GitHub trending unavailable" : "");
     render();
+    openFromLink();
   })
   .catch(() => { $("status").textContent = "Catalog not available yet. Run the deploy workflow."; });
