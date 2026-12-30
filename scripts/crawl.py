@@ -280,6 +280,9 @@ def to_app(repo, release, gained=None):
         "source": repo["html_url"] + "/archive/HEAD.zip",
         "category": category_of(repo), "language": repo.get("language"), "license": (repo.get("license") or {}).get("spdx_id"),
         "updated": repo["pushed_at"], "created": repo.get("created_at"), "repo": repo["html_url"], "web": web, "downloads": downloads,
+        "release": ({"tag": release.get("tag_name"), "name": release.get("name") or release.get("tag_name"),
+                     "published": release.get("published_at"), "url": release.get("html_url")}
+                    if release and release.get("tag_name") else None),
     }
 
 
