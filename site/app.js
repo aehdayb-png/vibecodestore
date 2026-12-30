@@ -62,19 +62,10 @@ const size = (n) => (n / 1048576).toFixed(1) + " MB";
 
 const badge = (a) => (a.downloads.length ? [...new Set(a.downloads.map((d) => d.platform))].join(", ") : "Source only");
 
-// Architecture labels are derived from release filenames, never guessed from the visitor's OS.
-function fileArchitecture(name) {
-  const n = name.toLowerCase();
-  if (/universal|all[-_.]?arch|fat[-_.]?binary/.test(n)) return "Universal";
-  if (/(^|[-_.])(arm64|aarch64|armv8)(?=[-_.]|$)|arm64-v8a/.test(n)) return "ARM64";
-  if (/(^|[-_.])(x64|x86_64|amd64|win64)(?=[-_.]|$)/.test(n)) return "x64";
-  if (/(^|[-_.])(x86|i386|i686|win32)(?=[-_.]|$)/.test(n)) return "x86";
-  return "Architecture not specified";
-}
-
+// Plain-language label taken from the release filename.
 function fileLabel(d) {
+  const arch = VibeDownloads.architectureOf(d.name);
   const n = d.name.toLowerCase();
-  const arch = fileArchitecture(d.name);
   const type = n.endsWith(".tar.gz") ? "tar.gz" : n.split(".").pop();
   return `${arch} · .${type} · ${size(d.size)}`;
 }
@@ -106,22 +97,9 @@ function downloadChoice(d, cls = "btn alt") {
   );
 }
 
-// Only auto-select when the available files do not require guessing CPU architecture.
+// Only auto-select when the browser can make a safe choice without guessing CPU architecture.
 function bestFile(a) {
-  const files = a.downloads.filter((d) => d.platform === myPlatform() && !/debug|symbols/i.test(d.name));
-  if (!files.length) return null;
-  const architectures = new Set(files.map((d) => fileArchitecture(d.name)));
-  if (architectures.size > 1 && !architectures.has("Universal")) return null;
-  if (architectures.size > 1) return files.find((d) => fileArchitecture(d.name) === "Universal") || null;
-  const types = [".exe", ".msi", ".dmg", ".appimage", ".deb", ".rpm", ".apk", ".zip", ".tar.gz", ".7z"];
-  return files.sort((x, y) => {
-    const rank = (d) => {
-      const name = d.name.toLowerCase();
-      const index = types.findIndex((ext) => name.endsWith(ext));
-      return (index < 0 ? 30 : index) + (/portable/i.test(name) ? 10 : 0);
-    };
-    return rank(x) - rank(y);
-  })[0];
+  return VibeDownloads.bestFile(a.downloads, myPlatform());
 }
 
 // One section per system, with architecture information shown for every file.
@@ -130,7 +108,7 @@ function downloadGroups(a) {
   const order = ["Windows", "macOS", "Linux", "Android"].sort((x, y) => (y === mine) - (x === mine));
   return order.map((platform) => {
     const files = a.downloads.filter((d) => d.platform === platform)
-      .sort((x, y) => fileArchitecture(x.name).localeCompare(fileArchitecture(y.name)) || x.name.localeCompare(y.name));
+      .sort((x, y) => VibeDownloads.architectureOf(x.name).localeCompare(VibeDownloads.architectureOf(y.name)) || x.name.localeCompare(y.name));
     if (!files.length) return null;
     return el("section", { className: "os" },
       el("h3", { textContent: platform }),
