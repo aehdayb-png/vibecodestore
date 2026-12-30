@@ -32,6 +32,14 @@ class CrawlTest(unittest.TestCase):
         self.assertEqual(app["downloads"][0]["platform"], "Windows")
         self.assertEqual(app["week"], 9)
 
+    def test_release_metadata(self):
+        release = {"tag_name": "v2.4.1", "name": "Version 2.4.1",
+                   "published_at": "2026-12-20T10:00:00Z", "html_url": "https://github.com/a/b/releases/tag/v2.4.1"}
+        app = crawl.to_app(REPO, release)
+        self.assertEqual(app["release"]["tag"], "v2.4.1")
+        self.assertEqual(app["release"]["name"], "Version 2.4.1")
+        self.assertEqual(app["release"]["url"], release["html_url"])
+
     def test_fingerprint(self):
         asset = {"name": "a.exe", "size": 1, "browser_download_url": "https://x/a.exe", "download_count": 0}
         good, bad = "a" * 64, "not-a-hash"
