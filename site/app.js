@@ -141,7 +141,7 @@ function show(a) {
     el("div", { className: "actions" },
       best && downloadChoice(best, "btn big"),
       best && el("details", {}, el("summary", { textContent: "Other versions" }), ...groups),
-      !best && groups.length && el("p", { className: "meta", textContent: "Choose a build below. Automatic selection is disabled because the available files may target different CPU architectures." }),
+      !best && groups.length && el("p", { className: "meta", textContent: "Choose a build below. Your browser cannot reliably confirm this device's CPU architecture." }),
       ...(best ? [] : groups),
       a.web && link(a.web, "Visit website", "btn alt"),
       link(a.source, "Download source code (ZIP)", a.downloads.length ? "btn alt" : "btn")),
