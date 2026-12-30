@@ -132,6 +132,11 @@ function show(a) {
     heart,
     warnings(a).length && el("p", { className: "caution", textContent: `Take care: ${warnings(a).join(", ").toLowerCase()}.` }),
     el("p", { textContent: a.description }),
+    a.release && a.release.tag && el("p", { className: "meta" },
+      "Latest release: ",
+      a.release.url ? link(a.release.url, a.release.name || a.release.tag) : (a.release.name || a.release.tag),
+      a.release.published ? ` · Published ${a.release.published.slice(0, 10)}` : ""
+    ),
     a.shot && el("img", { className: "shot", src: a.shot, alt: `Screenshot of ${a.name}`, referrerPolicy: "no-referrer", onerror: (e) => e.target.remove() }),
     el("div", { className: "actions" },
       best && downloadChoice(best, "btn big"),
