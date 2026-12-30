@@ -25,7 +25,8 @@ class PagesTest(unittest.TestCase):
                         "url": "https://github.com/a/b/releases/tag/v1.2.3"},
             "shot": None,
         })
-        self.assertIn("Latest release: Release 1.2.3", out)
+        self.assertIn("Latest release: <a", out)
+        self.assertIn(">Release 1.2.3</a>", out)
         self.assertIn('href="https://github.com/a/b/releases/tag/v1.2.3"', out)
         self.assertIn("SHA-256: <code>" + digest + "</code>", out)
 
