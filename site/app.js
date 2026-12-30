@@ -62,41 +62,80 @@ const size = (n) => (n / 1048576).toFixed(1) + " MB";
 
 const badge = (a) => (a.downloads.length ? [...new Set(a.downloads.map((d) => d.platform))].join(", ") : "Source only");
 
-// Plain-language label taken from the file name.
+// Architecture labels are derived from release filenames, never guessed from the visitor's OS.
+function fileArchitecture(name) {
+  const n = name.toLowerCase();
+  if (/universal|all[-_.]?arch|fat[-_.]?binary/.test(n)) return "Universal";
+  if (/(^|[-_.])(arm64|aarch64|armv8)(?=[-_.]|$)|arm64-v8a/.test(n)) return "ARM64";
+  if (/(^|[-_.])(x64|x86_64|amd64|win64)(?=[-_.]|$)/.test(n)) return "x64";
+  if (/(^|[-_.])(x86|i386|i686|win32)(?=[-_.]|$)/.test(n)) return "x86";
+  return "Architecture not specified";
+}
+
 function fileLabel(d) {
   const n = d.name.toLowerCase();
-  const arm = /arm64|aarch64/.test(n);
-  let chip = "";
-  if (d.platform === "macOS") chip = arm ? "Apple chip (M1 and newer)" : /x64|x86_64|amd64|intel/.test(n) ? "Intel Mac" : "";
-  else if (d.platform !== "Android") chip = arm ? "ARM devices" : /x64|x86_64|amd64|win64/.test(n) ? "Most PCs (64-bit)" : "";
+  const arch = fileArchitecture(d.name);
   const type = n.endsWith(".tar.gz") ? "tar.gz" : n.split(".").pop();
-  return `${chip || "Download"} · .${type} · ${size(d.size)}`;
+  return `${arch} · .${type} · ${size(d.size)}`;
 }
 
-// The single file most likely to work on this computer or phone.
+function validChecksum(d) {
+  return typeof d.sha256 === "string" && /^[a-f0-9]{64}$/i.test(d.sha256) ? d.sha256.toLowerCase() : "";
+}
+
+function checksumRow(d) {
+  const hash = validChecksum(d);
+  if (!hash) return null;
+  return el("p", { className: "meta checksum" },
+    "SHA-256: ",
+    el("code", { textContent: hash }),
+    " ",
+    el("button", { type: "button", textContent: "Copy", onclick: (e) => {
+      (navigator.clipboard?.writeText(hash) ?? Promise.reject()).then(
+        () => { e.target.textContent = "Copied"; },
+        () => prompt("Copy SHA-256 checksum:", hash)
+      );
+    } })
+  );
+}
+
+function downloadChoice(d, cls = "btn alt") {
+  return el("div", { className: "download-choice" },
+    Object.assign(link(d.url, fileLabel(d), cls), { title: d.name }),
+    checksumRow(d)
+  );
+}
+
+// Only auto-select when the available files do not require guessing CPU architecture.
 function bestFile(a) {
-  const mine = myPlatform();
-  const types = [".exe", ".msi", ".dmg", ".appimage", ".deb", ".apk", ".rpm"];
-  const score = (d) => {
-    const n = d.name.toLowerCase();
-    const type = types.findIndex((t) => n.endsWith(t));
-    const wrongChip = /arm64|aarch64/.test(n) !== (mine === "macOS" || mine === "Android");
-    return (type < 0 ? 20 : type) + (wrongChip ? 100 : 0) + (/debug|portable|symbols/.test(n) ? 50 : 0);
-  };
-  return a.downloads.filter((d) => d.platform === mine).sort((x, y) => score(x) - score(y))[0];
+  const files = a.downloads.filter((d) => d.platform === myPlatform() && !/debug|symbols/i.test(d.name));
+  if (!files.length) return null;
+  const architectures = new Set(files.map((d) => fileArchitecture(d.name)));
+  if (architectures.size > 1 && !architectures.has("Universal")) return null;
+  if (architectures.size > 1) return files.find((d) => fileArchitecture(d.name) === "Universal") || null;
+  const types = [".exe", ".msi", ".dmg", ".appimage", ".deb", ".rpm", ".apk", ".zip", ".tar.gz", ".7z"];
+  return files.sort((x, y) => {
+    const rank = (d) => {
+      const name = d.name.toLowerCase();
+      const index = types.findIndex((ext) => name.endsWith(ext));
+      return (index < 0 ? 30 : index) + (/portable/i.test(name) ? 10 : 0);
+    };
+    return rank(x) - rank(y);
+  })[0];
 }
 
-// One section per system, the visitor's own system first, common PCs before ARM.
+// One section per system, with architecture information shown for every file.
 function downloadGroups(a) {
   const mine = myPlatform();
   const order = ["Windows", "macOS", "Linux", "Android"].sort((x, y) => (y === mine) - (x === mine));
   return order.map((platform) => {
     const files = a.downloads.filter((d) => d.platform === platform)
-      .sort((x, y) => (/arm64|aarch64/i.test(x.name) - /arm64|aarch64/i.test(y.name)) * (platform === "macOS" ? -1 : 1));
+      .sort((x, y) => fileArchitecture(x.name).localeCompare(fileArchitecture(y.name)) || x.name.localeCompare(y.name));
     if (!files.length) return null;
     return el("section", { className: "os" },
       el("h3", { textContent: platform }),
-      ...files.map((d) => Object.assign(link(d.url, fileLabel(d), "btn alt"), { title: d.name })));
+      ...files.map((d) => downloadChoice(d))
+    );
   }).filter(Boolean);
 }
 
@@ -117,9 +156,9 @@ function show(a) {
     el("p", { textContent: a.description }),
     a.shot && el("img", { className: "shot", src: a.shot, alt: `Screenshot of ${a.name}`, referrerPolicy: "no-referrer", onerror: (e) => e.target.remove() }),
     el("div", { className: "actions" },
-      best && Object.assign(link(best.url, `Download for ${best.platform} (${size(best.size)})`, "btn big"), { title: best.name }),
-      best && el("p", { className: "meta", textContent: fileLabel(best) }),
+      best && downloadChoice(best, "btn big"),
       best && el("details", {}, el("summary", { textContent: "Other versions" }), ...groups),
+      !best && groups.length && el("p", { className: "meta", textContent: "Choose a build below. Automatic selection is disabled because the available files may target different CPU architectures." }),
       ...(best ? [] : groups),
       a.web && link(a.web, "Visit website", "btn alt"),
       link(a.source, "Download source code (ZIP)", a.downloads.length ? "btn alt" : "btn")),
