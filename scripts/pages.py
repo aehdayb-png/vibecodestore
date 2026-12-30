@@ -28,7 +28,20 @@ def page(app):
     platforms = ", ".join(sorted({d["platform"] for d in app.get("downloads", [])}))
     title = f"Download {app['name']}" + (f" for {platforms}" if platforms else " source code")
     summary = (app.get("description") or f"{app['name']} by {app['author']} on GitHub.")[:300]
-    files = "".join(link(d["url"], f"{d['platform']}: {d['name']}", "btn alt") for d in app.get("downloads", []))
+    files = "".join(
+        link(d["url"], f"{d['platform']}: {d['name']}", "btn alt")
+        + (f'<p class="meta">SHA-256: <code>{e(d["sha256"])}</code></p>'
+           if re.fullmatch(r"[a-fA-F0-9]{64}", str(d.get("sha256") or "")) else "")
+        for d in app.get("downloads", [])
+    )
+    release = app.get("release") or {}
+    release_info = ""
+    if release.get("tag"):
+        release_label = release.get("name") or release["tag"]
+        release_info = f'<p class="meta">Latest release: {e(release_label)}'
+        if release.get("published"):
+            release_info += f' · Published {e(release["published"][:10])}'
+        release_info += "</p>"
     shot = app.get("shot") or ""
     image = f'<img class="shot" src="{e(shot)}" alt="Screenshot of {e(app["name"])}" referrerpolicy="no-referrer">' if shot.startswith("https://") else ""
     return f'''<!doctype html>
@@ -52,6 +65,7 @@ def page(app):
 <h1>{e(app['name'])}</h1>
 <p class="meta">by {e(app['author'])} · ★ {app['stars']:,} · {e(app.get('category') or 'Other')} · {e(app.get('license') or 'no license')}</p>
 <p>{e(app.get('description') or '')}</p>
+{release_info}
 {image}
 <div class="actions">{link(f"{SITE_URL}/#app={app['id']}", "Open in the store", "btn")}{files}{link(app.get("source"), "Download source code (ZIP)", "btn alt")}</div>
 <p>{link(app.get("repo"), "Source code on GitHub")}</p>
