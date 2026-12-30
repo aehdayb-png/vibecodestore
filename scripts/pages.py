@@ -38,7 +38,8 @@ def page(app):
     release_info = ""
     if release.get("tag"):
         release_label = release.get("name") or release["tag"]
-        release_info = f'<p class="meta">Latest release: {e(release_label)}'
+        release_link = link(release.get("url"), release_label)
+        release_info = f'<p class="meta">Latest release: {release_link or e(release_label)}'
         if release.get("published"):
             release_info += f' · Published {e(release["published"][:10])}'
         release_info += "</p>"
