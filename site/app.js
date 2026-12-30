@@ -128,7 +128,7 @@ function show(a) {
     el("p", {}, link(a.repo, "Source code"), " · ",
       link(`https://github.com/aehdayb-png/vibecodestore/issues/new?title=${encodeURIComponent("Report: " + a.id)}&body=${encodeURIComponent("What is wrong with this app?\n\n")}`, "Report this app")),
     el("button", { textContent: "Copy link to this app", onclick: (e) => {
-      const url = location.href;
+      const url = new URL("app/" + a.id.toLowerCase() + "/", location.origin + location.pathname).href;
       (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { e.target.textContent = "Link copied"; }, () => prompt("Copy this link:", url));
     } }),
     " ",

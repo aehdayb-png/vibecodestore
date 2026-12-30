@@ -1,2 +1,5 @@
 site/catalog.json
 __pycache__/
+site/app/
+site/sitemap.xml
+site/robots.txt
