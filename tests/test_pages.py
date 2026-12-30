@@ -26,6 +26,7 @@ class PagesTest(unittest.TestCase):
             "shot": None,
         })
         self.assertIn("Latest release: Release 1.2.3", out)
+        self.assertIn('href="https://github.com/a/b/releases/tag/v1.2.3"', out)
         self.assertIn("SHA-256: <code>" + digest + "</code>", out)
 
     def test_invalid_sha256_is_not_rendered(self):
