@@ -202,6 +202,7 @@ test("detail dialog places the catalog icon next to the app name and safely fall
   const withIcon = app("sample/icon-app", 2, downloads);
   const first = createHarness({ generated: catalog.generated, apps: [withIcon] });
   await new Promise((resolve) => setImmediate(resolve));
+  first.get("grid").children[0].onclick();
   const heading = first.get("detail").children.find((child) => child.className === "detail-heading");
   assert.ok(heading);
   assert.equal(heading.children[0].className, "detail-app-icon");
@@ -212,6 +213,7 @@ test("detail dialog places the catalog icon next to the app name and safely fall
   const withoutIcon = { ...withIcon, id: "sample/no-icon", name: "No Icon", icon: null };
   const second = createHarness({ generated: catalog.generated, apps: [withoutIcon] });
   await new Promise((resolve) => setImmediate(resolve));
+  second.get("grid").children[0].onclick();
   const fallbackHeading = second.get("detail").children.find((child) => child.className === "detail-heading");
   const fallbackIcon = fallbackHeading.children[0];
   assert.ok(fallbackIcon.src.startsWith("data:image/svg+xml,"));
@@ -219,6 +221,7 @@ test("detail dialog places the catalog icon next to the app name and safely fall
   const broken = { ...withIcon, id: "sample/broken-icon", name: "Broken Icon" };
   const third = createHarness({ generated: catalog.generated, apps: [broken] });
   await new Promise((resolve) => setImmediate(resolve));
+  third.get("grid").children[0].onclick();
   const brokenIcon = third.get("detail").children.find((child) => child.className === "detail-heading").children[0];
   brokenIcon.onerror({ target: brokenIcon });
   assert.ok(brokenIcon.src.startsWith("data:image/svg+xml,"));
