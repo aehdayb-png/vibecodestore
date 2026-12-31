@@ -233,7 +233,7 @@ function render() {
         warnings(a).length && el("span", { className: "caution", textContent: warnings(a).join(" · ") }),
         el("span", { className: a.downloads.length ? "badge ready" : "badge", textContent: badge(a) }),
         el("span", { className: "desc", textContent: a.description }),
-        a.buzz && el("span", { className: "meta", textContent: "Talked about on " + a.buzz.source }))));
+        a.buzz && el("span", { className: "meta", textContent: "Talked about on " + a.buzz.source })))));
 }
 
 $("surprise").onclick = () => {
