@@ -67,10 +67,13 @@ class HomepageTest(unittest.TestCase):
 
     def test_daily_trending_uses_catalog_view_module(self):
         self.assertLess(self.html.index('<script src="catalog-view.js"></script>'),
+                        self.html.index('<script src="download-selection.js"></script>'))
+        self.assertLess(self.html.index('<script src="download-selection.js"></script>'),
                         self.html.index('<script src="app.js"></script>'))
         self.assertIn("VibeCatalogView.trendingApps(apps)", self.js)
         self.assertIn("trendingMode.apply(pool)", self.js)
         self.assertIn("trendingMode.toggle()", self.js)
+        self.assertIn("VibeDownloadSelection.bestFile", self.js)
 
     def test_about_and_generated_app_pages_keep_a_readable_column(self):
         self.assertRegex(self.css, r"\.about\s*\{[^}]*max-width:\s*760px")
