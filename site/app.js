@@ -2,8 +2,10 @@ const $ = (id) => document.getElementById(id);
 let apps = [];
 let category = "";
 let note = "";
+let catalogGenerated = "";
 const ALT = "@alt";  // sidebar entry that is not a category
 let limit = 120;  // cards shown before "Show more"
+const trendingMode = VibeCatalogView.createTrendingMode();
 
 // Saved apps and last visit live only in this browser; storage can be blocked, so never rely on it.
 const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -65,33 +67,28 @@ const badge = (a) => (a.downloads.length ? [...new Set(a.downloads.map((d) => d.
 // Plain-language label taken from the file name.
 function fileLabel(d) {
   const n = d.name.toLowerCase();
-  const arm = /arm64|aarch64/.test(n);
+  const arm64 = /arm64|aarch64/.test(n);
+  const arm32 = /armv[67]|armhf|armeabi-v7a/.test(n);
   let chip = "";
-  if (d.platform === "macOS") chip = arm ? "Apple chip (M1 and newer)" : /x64|x86_64|amd64|intel/.test(n) ? "Intel Mac" : "";
-  else if (d.platform !== "Android") chip = arm ? "ARM devices" : /x64|x86_64|amd64|win64/.test(n) ? "Most PCs (64-bit)" : "";
+  if (d.platform === "macOS") chip = arm64 ? "Apple chip (M1 and newer)" : /x64|x86_64|amd64|intel/.test(n) ? "Intel Mac" : "";
+  else if (arm64) chip = "ARM64 devices";
+  else if (arm32) chip = "32-bit ARM devices";
+  else if (d.platform !== "Android") chip = /x64|x86_64|amd64|win64/.test(n) ? "Most PCs (64-bit)" : "";
   const type = n.endsWith(".tar.gz") ? "tar.gz" : n.split(".").pop();
   return `${chip || "Download"} · .${type} · ${size(d.size)}`;
 }
 
 // The single file most likely to work on this computer or phone.
 function bestFile(a) {
-  const mine = myPlatform();
-  const types = [".exe", ".msi", ".dmg", ".appimage", ".deb", ".apk", ".rpm"];
-  const score = (d) => {
-    const n = d.name.toLowerCase();
-    const type = types.findIndex((t) => n.endsWith(t));
-    const wrongChip = /arm64|aarch64/.test(n) !== (mine === "macOS" || mine === "Android");
-    return (type < 0 ? 20 : type) + (wrongChip ? 100 : 0) + (/debug|portable|symbols/.test(n) ? 50 : 0);
-  };
-  return a.downloads.filter((d) => d.platform === mine).sort((x, y) => score(x) - score(y))[0];
+  return VibeDownloadSelection.bestFile(a.downloads, myPlatform(), navigator.userAgent);
 }
 
 // One section per system, the visitor's own system first, common PCs before ARM.
-function downloadGroups(a) {
+function downloadGroups(a, selected = null) {
   const mine = myPlatform();
   const order = ["Windows", "macOS", "Linux", "Android"].sort((x, y) => (y === mine) - (x === mine));
   return order.map((platform) => {
-    const files = a.downloads.filter((d) => d.platform === platform)
+    const files = a.downloads.filter((d) => d.platform === platform && d !== selected)
       .sort((x, y) => (/arm64|aarch64/i.test(x.name) - /arm64|aarch64/i.test(y.name)) * (platform === "macOS" ? -1 : 1));
     if (!files.length) return null;
     return el("section", { className: "os" },
@@ -102,7 +99,9 @@ function downloadGroups(a) {
 
 function show(a) {
   const best = bestFile(a);
-  const groups = downloadGroups(a);
+  // When a primary build is selected, do not repeat it inside "Other versions".
+  const groups = downloadGroups(a, best);
+  const hasPlatformBuilds = a.downloads.some((d) => d.platform === myPlatform());
   const heart = el("button", { className: "heart" });
   const paint = () => { heart.textContent = saved.has(a.id) ? "♥ Saved" : "♡ Save"; };
   heart.onclick = () => { saved.has(a.id) ? saved.delete(a.id) : saved.add(a.id); save("saved", [...saved]); paint(); render(); };
@@ -121,6 +120,7 @@ function show(a) {
       best && el("p", { className: "meta", textContent: fileLabel(best) }),
       best && el("details", {}, el("summary", { textContent: "Other versions" }), ...groups),
       ...(best ? [] : groups),
+      !best && hasPlatformBuilds && el("p", { className: "meta", textContent: "Choose the version matching your device. Your browser could not identify the CPU architecture with enough confidence to select one automatically." }),
       a.web && link(a.web, "Visit website", "btn alt"),
       link(a.source, "Download source code (ZIP)", a.downloads.length ? "btn alt" : "btn")),
     !a.downloads.length && el("p", { className: "meta", textContent: "No ready installer. The ZIP is source code and needs setup before it runs." }),
@@ -148,7 +148,49 @@ function openFromLink() {
 }
 $("detail").addEventListener("close", () => history.replaceState(null, "", location.pathname + location.search));
 addEventListener("hashchange", openFromLink);
+$("view-trending").onclick = (event) => {
+  event.preventDefault();
+  const showingTrending = trendingMode.toggle();
+  // Start each mode from a predictable, unfiltered view. Visitors can then
+  // narrow the selected view with the normal search and filters.
+  $("q").value = "";
+  $("platform").value = "";
+  $("ready").checked = false;
+  $("new").checked = false;
+  $("saved").checked = false;
+  category = "";
+  $("sort").value = showingTrending ? "today" : "week";
+  $("view-trending").textContent = trendingMode.linkText;
+  $("listing-title").textContent = showingTrending ? "Trending today" : "Discover projects";
+  limit = 120;
+  render();
+  $("grid").scrollIntoView({ behavior: "smooth", block: "start" });
+};
 $("filters").onclick = () => document.querySelector("aside").classList.toggle("open");
+
+function renderTrending() {
+  // GitHub Trending's daily star gain is already in catalog.json as "today".
+  // Keep this strip independent from the visitor's active category and filters.
+  const top = VibeCatalogView.trendingApps(apps).slice(0, 3);
+  $("trend-list").replaceChildren(...top.map((a, index) => {
+    const item = el("button", { className: "trend-item", type: "button", onclick: () => show(a) },
+      el("span", { className: "trend-rank", textContent: `#${index + 1}` }),
+      icon(a),
+      el("span", { className: "trend-copy" },
+        el("strong", { textContent: a.name }),
+        el("span", { textContent: a.description || "Open-source project" })),
+      el("span", { className: "trend-growth" },
+        el("strong", { textContent: `↑ +${a.today.toLocaleString("en")}` }),
+        el("small", { textContent: "stars today" })));
+    return item;
+  }));
+  $("trending-updated").textContent = catalogGenerated
+    ? `Updated ${new Date(catalogGenerated).toLocaleString("en-GB")}`
+    : "Daily GitHub activity";
+  $("view-trending").textContent = trendingMode.linkText;
+  $("listing-title").textContent = trendingMode.active ? "Trending today" : "Discover projects";
+  $("trending").hidden = top.length === 0;
+}
 
 function renderCategories(pool) {
   const counts = {};
@@ -167,8 +209,9 @@ function render() {
   const onlySaved = $("saved").checked;
   const pool = apps.filter((a) => (onlySaved ? saved.has(a.id) : !$("ready").checked || a.downloads.length) &&
     (!$("new").checked || isNew(a)) && (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
-  renderCategories(pool);
-  const list = pool
+  const visiblePool = trendingMode.apply(pool);
+  renderCategories(visiblePool);
+  const list = visiblePool
     .filter((a) => !category || (category === ALT ? alternativeTo(a) : a.category === category))
     .sort((x, y) => (key === "updated" || key === "added" ? (y[key] || "").localeCompare(x[key] || "") || y.stars - x.stars : (y[key] ?? -Infinity) - (x[key] ?? -Infinity) || y.stars - x.stars));
   const top = list[0];
@@ -185,14 +228,15 @@ function render() {
   $("grid").replaceChildren(...list.slice(0, limit).map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
       icon(a),
-      el("strong", { textContent: `${saved.has(a.id) ? "♥ " : ""}${a.name}` }),
-      isNew(a) && el("span", { className: "new", textContent: "NEW" }),
-      el("span", { className: "meta", textContent: `${stats(a)} · ${a.category}` }),
-      alternativeTo(a) && el("span", { className: "meta", textContent: `Alternative to ${alternativeTo(a)}` }),
-      warnings(a).length && el("span", { className: "caution", textContent: warnings(a).join(" · ") }),
-      el("span", { className: a.downloads.length ? "badge ready" : "badge", textContent: badge(a) }),
-      el("span", { className: "desc", textContent: a.description }),
-      a.buzz && el("span", { className: "meta", textContent: `Talked about on ${a.buzz.source}` }))));
+      el("span", { className: "card-content" },
+        el("strong", { textContent: (saved.has(a.id) ? "♥ " : "") + a.name }),
+        isNew(a) && el("span", { className: "new", textContent: "NEW" }),
+        el("span", { className: "meta", textContent: stats(a) + " · " + a.category }),
+        alternativeTo(a) && el("span", { className: "meta", textContent: "Alternative to " + alternativeTo(a) }),
+        warnings(a).length && el("span", { className: "caution", textContent: warnings(a).join(" · ") }),
+        el("span", { className: a.downloads.length ? "badge ready" : "badge", textContent: badge(a) }),
+        el("span", { className: "desc", textContent: a.description }),
+        a.buzz && el("span", { className: "meta", textContent: "Talked about on " + a.buzz.source })))));
 }
 
 $("surprise").onclick = () => {
@@ -205,7 +249,9 @@ fetch("catalog.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then((c) => {
     apps = c.apps;
+    catalogGenerated = c.generated || "";
     note = ` · updated ${new Date(c.generated).toLocaleString("en-GB")}` + (c.backup ? " · GitHub trending unavailable" : "");
+    renderTrending();
     render();
     openFromLink();
   })

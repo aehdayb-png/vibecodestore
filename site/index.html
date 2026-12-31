@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VibeCodeStore: trending apps from GitHub</title>
-<meta name="description" content="Browse trending and popular GitHub apps and download them in one click.">
+<title>VibeCodeStore — Discover trending GitHub projects</title>
+<meta name="description" content="Discover trending and popular GitHub projects, explore alternatives, and find direct downloads.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="VibeCodeStore">
-<meta property="og:description" content="Browse trending GitHub apps and download them in one click.">
+<meta property="og:description" content="Discover trending GitHub projects and direct downloads.">
 <meta property="og:url" content="https://vibecodestore.net/">
 <meta property="og:image" content="https://vibecodestore.net/card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -16,36 +16,62 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>VibeCodeStore</h1>
-  <input id="q" type="search" placeholder="Search apps" aria-label="Search apps">
+<header class="topbar">
+  <a class="brand" href="./" aria-label="VibeCodeStore home"><span class="brand-mark" aria-hidden="true"></span><span>VibeCodeStore</span></a>
+  <label class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Search apps, tools, and projects" aria-label="Search apps"></label>
+  <button id="surprise" class="surprise" type="button">✦ Surprise me!</button>
 </header>
-<button id="filters">☰ Categories and filters</button>
+<button id="filters" type="button">☰ Categories and filters</button>
 <div class="layout">
-  <aside>
-    <nav id="categories" aria-label="Categories"></nav>
-    <label>Platform<select id="platform" autocomplete="off">
-      <option value="">All platforms</option><option>Windows</option><option>Website</option>
-      <option>macOS</option><option>Linux</option><option>Android</option>
-    </select></label>
-    <label>Sort by<select id="sort">
-      <option value="week">This week</option><option value="added">Newest added</option><option value="today">Today</option><option value="month">This month</option><option value="social">Popular on social media</option><option value="stars">Top (all-time stars)</option><option value="updated">Recently updated</option>
-    </select></label>
-    <label class="check"><input id="ready" type="checkbox" autocomplete="off" checked> Ready-to-install only</label>
-    <label class="check"><input id="new" type="checkbox" autocomplete="off"> New since last visit</label>
-    <label class="check"><input id="saved" type="checkbox" autocomplete="off"> ♥ Saved only</label>
-    <button id="surprise">🎲 Surprise me</button>
-    <p class="warn">Apps are built by third parties and not reviewed. Scan downloads before running them.</p>
+  <aside id="sidebar">
+    <div class="side-group">
+      <h2 class="side-title">CATEGORIES</h2>
+      <nav id="categories" aria-label="Categories"></nav>
+    </div>
+    <div class="side-group">
+      <label>Platform
+        <select id="platform" autocomplete="off">
+          <option value="">All platforms</option><option>Windows</option><option>Website</option>
+          <option>macOS</option><option>Linux</option><option>Android</option>
+        </select>
+      </label>
+      <label>Sort by
+        <select id="sort">
+          <option value="week">This week</option><option value="added">Newest added</option>
+          <option value="today">Today</option><option value="month">This month</option>
+          <option value="social">Popular on social media</option><option value="stars">Top (all-time stars)</option>
+          <option value="updated">Recently updated</option>
+        </select>
+      </label>
+    </div>
+    <div class="side-group filters-group">
+      <label class="check"><input id="ready" type="checkbox" autocomplete="off"> <span><strong>Ready-to-install only</strong><small>Hide projects without release installers</small></span></label>
+      <label class="check"><input id="new" type="checkbox" autocomplete="off"> <span>New since last visit</span></label>
+      <label class="check"><input id="saved" type="checkbox" autocomplete="off"> <span>♥ Saved only</span></label>
+      <p class="warn">Projects are made by third parties and are not reviewed, tested or scanned by VibeCodeStore. Warning labels are automated guesses. Check downloads before running them.</p>
+    </div>
   </aside>
   <div class="content">
-    <section id="featured"></section>
-    <p id="status">Loading…</p>
-    <main id="grid"></main>
-    <button id="more" hidden>Show more</button>
+    <section id="trending" class="trending" aria-labelledby="trending-title" hidden>
+      <div class="trending-head">
+        <div><h2 id="trending-title"><span aria-hidden="true">♨</span> TRENDING TODAY</h2><p id="trending-updated">Daily GitHub activity</p></div>
+        <a href="#trending" id="view-trending">View all trending →</a>
+      </div>
+      <div id="trend-list" class="trend-list"></div>
+    </section>
+    <section id="featured" aria-label="Featured project"></section>
+    <div class="section-heading">
+      <h2 id="listing-title">Discover projects</h2>
+      <p id="status">Loading catalog…</p>
+    </div>
+    <main id="grid" aria-label="Projects"></main>
+    <button id="more" class="more" hidden>Show more</button>
   </div>
 </div>
-<footer><a href="about.html">About and disclaimer</a></footer>
-<dialog id="detail"></dialog>
+<footer><a href="about.html">About and disclaimer</a> · VibeCodeStore is an independent directory of third-party projects.</footer>
+<dialog id="detail" aria-label="Project details"></dialog>
+<script src="catalog-view.js"></script>
+<script src="download-selection.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

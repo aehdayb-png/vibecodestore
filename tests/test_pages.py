@@ -19,6 +19,7 @@ class PagesTest(unittest.TestCase):
         self.assertNotIn("<script>x", out)
         self.assertNotIn("<img src=x", out)
         self.assertNotIn("javascript:", out)
+        self.assertIn('<body class="about">', out)
 
 
 if __name__ == "__main__":
