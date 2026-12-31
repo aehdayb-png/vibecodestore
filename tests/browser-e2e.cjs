@@ -92,6 +92,14 @@ function noOverflow(metrics) {
       assert.equal(await page.locator("#more").isVisible(), true);
       assert.equal(await page.locator("#trend-list .trend-item").count(), 3);
       assert.equal(await page.locator("#featured .hero").count(), 1);
+      const cardLayout = await page.locator("#grid .card").first().evaluate((card) => {
+        const icon = card.querySelector(":scope > img").getBoundingClientRect();
+        const content = card.querySelector(".card-content").getBoundingClientRect();
+        return { iconRight: icon.right, contentLeft: content.left,
+          iconCenter: icon.top + icon.height / 2, contentCenter: content.top + content.height / 2 };
+      });
+      assert.ok(cardLayout.iconRight <= cardLayout.contentLeft, "app icon and text should occupy separate columns");
+      assert.ok(Math.abs(cardLayout.iconCenter - cardLayout.contentCenter) < 22, "app icon should align with the center of its content");
       assert.equal(await page.locator("#ready").isChecked(), false);
       assert.equal(await page.locator("#surprise").count(), 1);
       noOverflow(await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth })));
