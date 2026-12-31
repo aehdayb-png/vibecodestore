@@ -115,7 +115,7 @@ test("actual homepage app starts with install-only unchecked and includes source
   assert.equal(get("ready").checked, false);
   assert.equal(sandbox.shown.length, 3);
   assert.equal(get("grid").children.length, 3);
-  assert.equal((get("surprise").onclick instanceof Function), true);
+  assert.equal((typeof get("surprise").onclick === "function"), true);
 });
 
 test("actual View all trending click filters the list and toggles back to all apps", async () => {
