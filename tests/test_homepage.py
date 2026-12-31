@@ -40,6 +40,8 @@ class HomepageTest(unittest.TestCase):
             cls.js = f.read()
         with open(os.path.join(SITE, "style.css"), encoding="utf-8") as f:
             cls.css = f.read()
+        with open(os.path.join(SITE, "about.html"), encoding="utf-8") as f:
+            cls.about_html = f.read()
 
     def test_ready_to_install_is_unchecked_by_default(self):
         attrs = self.parser.inputs["ready"]
@@ -72,6 +74,7 @@ class HomepageTest(unittest.TestCase):
 
     def test_about_and_generated_app_pages_keep_a_readable_column(self):
         self.assertRegex(self.css, r"\.about\s*\{[^}]*max-width:\s*760px")
+        self.assertIn('<body class="about">', self.about_html)
 
 
 if __name__ == "__main__":
