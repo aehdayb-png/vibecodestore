@@ -77,15 +77,7 @@ function fileLabel(d) {
 
 // The single file most likely to work on this computer or phone.
 function bestFile(a) {
-  const mine = myPlatform();
-  const types = [".exe", ".msi", ".dmg", ".appimage", ".deb", ".apk", ".rpm"];
-  const score = (d) => {
-    const n = d.name.toLowerCase();
-    const type = types.findIndex((t) => n.endsWith(t));
-    const wrongChip = /arm64|aarch64/.test(n) !== (mine === "macOS" || mine === "Android");
-    return (type < 0 ? 20 : type) + (wrongChip ? 100 : 0) + (/debug|portable|symbols/.test(n) ? 50 : 0);
-  };
-  return a.downloads.filter((d) => d.platform === mine).sort((x, y) => score(x) - score(y))[0];
+  return VibeDownloadSelection.bestFile(a.downloads, myPlatform(), navigator.userAgent);
 }
 
 // One section per system, the visitor's own system first, common PCs before ARM.
