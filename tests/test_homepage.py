@@ -71,7 +71,7 @@ class HomepageTest(unittest.TestCase):
         self.assertIn("trendingMode.toggle()", self.js)
 
     def test_about_and_generated_app_pages_keep_a_readable_column(self):
-        self.assertRegex(self.css, r"\\.about\\s*\\{[^}]*max-width:\\s*760px")
+        self.assertRegex(self.css, r"\.about\s*\{[^}]*max-width:\s*760px")
 
 
 if __name__ == "__main__":
