@@ -5,6 +5,7 @@ let note = "";
 let catalogGenerated = "";
 const ALT = "@alt";  // sidebar entry that is not a category
 let limit = 120;  // cards shown before "Show more"
+const trendingMode = VibeCatalogView.createTrendingMode();
 
 // Saved apps and last visit live only in this browser; storage can be blocked, so never rely on it.
 const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -151,8 +152,18 @@ $("detail").addEventListener("close", () => history.replaceState(null, "", locat
 addEventListener("hashchange", openFromLink);
 $("view-trending").onclick = (event) => {
   event.preventDefault();
-  $("sort").value = "today";
+  const showingTrending = trendingMode.toggle();
+  // Start each mode from a predictable, unfiltered view. Visitors can then
+  // narrow the selected view with the normal search and filters.
+  $("q").value = "";
+  $("platform").value = "";
+  $("ready").checked = false;
+  $("new").checked = false;
+  $("saved").checked = false;
   category = "";
+  $("sort").value = showingTrending ? "today" : "week";
+  $("view-trending").textContent = trendingMode.linkText;
+  $("listing-title").textContent = showingTrending ? "Trending today" : "Discover projects";
   limit = 120;
   render();
   $("grid").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -162,9 +173,7 @@ $("filters").onclick = () => document.querySelector("aside").classList.toggle("o
 function renderTrending() {
   // GitHub Trending's daily star gain is already in catalog.json as "today".
   // Keep this strip independent from the visitor's active category and filters.
-  const top = apps.filter((a) => Number.isFinite(a.today) && a.today > 0)
-    .sort((a, b) => b.today - a.today || b.stars - a.stars)
-    .slice(0, 3);
+  const top = VibeCatalogView.trendingApps(apps).slice(0, 3);
   $("trend-list").replaceChildren(...top.map((a, index) => {
     const item = el("button", { className: "trend-item", type: "button", onclick: () => show(a) },
       el("span", { className: "trend-rank", textContent: `#${index + 1}` }),
@@ -180,6 +189,8 @@ function renderTrending() {
   $("trending-updated").textContent = catalogGenerated
     ? `Updated ${new Date(catalogGenerated).toLocaleString("en-GB")}`
     : "Daily GitHub activity";
+  $("view-trending").textContent = trendingMode.linkText;
+  $("listing-title").textContent = trendingMode.active ? "Trending today" : "Discover projects";
   $("trending").hidden = top.length === 0;
 }
 
@@ -200,8 +211,9 @@ function render() {
   const onlySaved = $("saved").checked;
   const pool = apps.filter((a) => (onlySaved ? saved.has(a.id) : !$("ready").checked || a.downloads.length) &&
     (!$("new").checked || isNew(a)) && (!p || platforms(a).includes(p)) && `${a.name} ${a.author} ${a.description}`.toLowerCase().includes(q));
-  renderCategories(pool);
-  const list = pool
+  const visiblePool = trendingMode.apply(pool);
+  renderCategories(visiblePool);
+  const list = visiblePool
     .filter((a) => !category || (category === ALT ? alternativeTo(a) : a.category === category))
     .sort((x, y) => (key === "updated" || key === "added" ? (y[key] || "").localeCompare(x[key] || "") || y.stars - x.stars : (y[key] ?? -Infinity) - (x[key] ?? -Infinity) || y.stars - x.stars));
   const top = list[0];
