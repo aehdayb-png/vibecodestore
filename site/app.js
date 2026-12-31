@@ -67,10 +67,13 @@ const badge = (a) => (a.downloads.length ? [...new Set(a.downloads.map((d) => d.
 // Plain-language label taken from the file name.
 function fileLabel(d) {
   const n = d.name.toLowerCase();
-  const arm = /arm64|aarch64/.test(n);
+  const arm64 = /arm64|aarch64/.test(n);
+  const arm32 = /armv[67]|armhf|armeabi-v7a/.test(n);
   let chip = "";
-  if (d.platform === "macOS") chip = arm ? "Apple chip (M1 and newer)" : /x64|x86_64|amd64|intel/.test(n) ? "Intel Mac" : "";
-  else if (d.platform !== "Android") chip = arm ? "ARM devices" : /x64|x86_64|amd64|win64/.test(n) ? "Most PCs (64-bit)" : "";
+  if (d.platform === "macOS") chip = arm64 ? "Apple chip (M1 and newer)" : /x64|x86_64|amd64|intel/.test(n) ? "Intel Mac" : "";
+  else if (arm64) chip = "ARM64 devices";
+  else if (arm32) chip = "32-bit ARM devices";
+  else if (d.platform !== "Android") chip = /x64|x86_64|amd64|win64/.test(n) ? "Most PCs (64-bit)" : "";
   const type = n.endsWith(".tar.gz") ? "tar.gz" : n.split(".").pop();
   return `${chip || "Download"} · .${type} · ${size(d.size)}`;
 }
