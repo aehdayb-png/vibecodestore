@@ -106,6 +106,32 @@ function noOverflow(metrics) {
     });
     await page.screenshot({ path: path.join(OUT, "desktop-home.png"), fullPage: false });
 
+    await check("responsive layout has no horizontal overflow at common viewport widths", async () => {
+      for (const width of [320, 360, 375, 390, 700, 701, 768, 900, 1024, 1100, 1280, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        const metrics = await page.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth,
+          cardCount: document.querySelectorAll("#grid .card").length,
+          featuredVisible: getComputedStyle(document.querySelector("#featured .hero")).display !== "none"
+        }));
+        assert.ok(metrics.scrollWidth <= metrics.innerWidth + 1,
+          width + "px viewport overflowed to " + metrics.scrollWidth + "px");
+        assert.equal(metrics.cardCount, 120, width + "px viewport should retain catalog pagination");
+        assert.equal(metrics.featuredVisible, true, width + "px viewport should retain the featured project");
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    });
+
+    await check("all seven sort modes remain selectable in the rendered site", async () => {
+      for (const mode of ["week", "added", "today", "month", "social", "stars", "updated"]) {
+        await page.locator("#sort").selectOption(mode);
+        assert.equal(await page.locator("#sort").inputValue(), mode);
+        assert.ok(await page.locator("#grid .card").count() > 0);
+      }
+      await page.locator("#sort").selectOption("week");
+    });
+
     await check("Trending Today opens a filtered view and toggles back to all apps", async () => {
       await page.locator("#q").fill("this stale query should disappear");
       await page.locator("#platform").selectOption("Website");
