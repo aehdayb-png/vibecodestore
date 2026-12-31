@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const VibeCatalogView = require("../site/catalog-view.js");
+const VibeDownloadSelection = require("../site/download-selection.js");
 
 const ids = [
   "detail", "filters", "sidebar", "view-trending", "sort", "q", "platform",
@@ -62,7 +63,7 @@ function app(id, today, downloads = []) {
   };
 }
 
-function createHarness(catalog, hash = "") {
+function createHarness(catalog, hash = "", userAgent = "Windows NT 10.0; Win64; x64") {
   const elements = new Map();
   for (const id of ids) elements.set(id, new FakeElement("div", id));
   const getElementById = (id) => {
@@ -79,13 +80,14 @@ function createHarness(catalog, hash = "") {
   const sandbox = {
     document,
     window: null,
-    navigator: { userAgent: "Windows NT 10.0" },
+    navigator: { userAgent },
     localStorage: { getItem: () => null, setItem: () => {} },
     location: { hash, origin: "https://vibecodestore.net", pathname: "/", search: "" },
     history: { replaceState: () => {} },
     addEventListener: () => {},
     fetch: async () => ({ ok: true, json: async () => catalog }),
     VibeCatalogView,
+    VibeDownloadSelection,
     URL,
     Date,
     Math: Object.create(Math),
@@ -193,6 +195,21 @@ test("shared app deep links open the matching detail dialog after catalog load",
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(get("detail").open, true);
   assert.equal(get("detail").children.find((child) => child.tagName === "H2").textContent, "warm");
+});
+
+test("Mac builds with ambiguous CPU architecture offer versions instead of a guessed default", async () => {
+  const macApp = app("sample/mac-builds", null, [
+    { platform: "macOS", name: "app-x64.dmg", size: 1024, url: "https://example.test/app-x64.dmg" },
+    { platform: "macOS", name: "app-arm64.dmg", size: 1024, url: "https://example.test/app-arm64.dmg" }
+  ]);
+  const { get } = createHarness({ generated: catalog.generated, apps: [macApp] },
+    "#app=sample/mac-builds", "Macintosh; Intel Mac OS X 10_15_7");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(get("detail").open, true);
+  const actions = get("detail").children.find((child) => child.className === "actions");
+  assert.ok(actions);
+  assert.equal(actions.children.some((child) => child.className === "btn big"), false);
+  assert.equal(actions.children.filter((child) => child.className === "os").length, 1);
 });
 
 test("show more continues pagination beyond the first 120 projects", async () => {
