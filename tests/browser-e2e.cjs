@@ -169,14 +169,17 @@ function noOverflow(metrics) {
       assert.ok(await page.locator('#detail details .btn[title="alpha-linux-x86_64.AppImage"]').count());
       assert.equal(await page.locator('#detail details .btn[title="alpha-win-x64.exe"]').count(), 0,
         "the selected primary build must not be duplicated under Other versions");
-      await page.screenshot({ path: path.join(OUT, "desktop-download-details.png"), fullPage: true });
+      await page.screenshot({ path: path.join(OUT, "desktop-download-details.png"), fullPage: false });
       await page.locator("#detail .x").click();
     });
 
-    await check("shared app deep link opens the intended project", async () => {
-      await page.goto(base + "/#app=qa/alpha", { waitUntil: "networkidle" });
-      assert.equal(await page.locator("#detail").isVisible(), true);
-      assert.equal(await page.locator("#detail h2").innerText(), "Alpha Desktop");
+    await check("shared app deep link opens the intended project in a fresh tab", async () => {
+      const sharedPage = await desktop.newPage();
+      await sharedPage.goto(base + "/#app=qa/alpha", { waitUntil: "networkidle" });
+      await sharedPage.locator("#detail h2").waitFor({ state: "visible" });
+      assert.equal(await sharedPage.locator("#detail").isVisible(), true);
+      assert.equal(await sharedPage.locator("#detail h2").innerText(), "Alpha Desktop");
+      await sharedPage.close();
     });
 
     await check("About page preserves a readable desktop content width", async () => {
@@ -201,7 +204,7 @@ function noOverflow(metrics) {
       assert.match(await macPage.locator("#detail .actions").innerText(), /could not identify the CPU architecture/i);
       assert.ok(await macPage.locator('#detail .os .btn[title="gamma-macos-x64.dmg"]').count());
       assert.ok(await macPage.locator('#detail .os .btn[title="gamma-macos-arm64.dmg"]').count());
-      await macPage.screenshot({ path: path.join(OUT, "mac-manual-downloads.png"), fullPage: true });
+      await macPage.screenshot({ path: path.join(OUT, "mac-manual-downloads.png"), fullPage: false });
     });
     await mac.close();
 
@@ -211,7 +214,7 @@ function noOverflow(metrics) {
     mobilePage.on("pageerror", (error) => mobileErrors.push(error.message));
     await mobilePage.goto(base + "/", { waitUntil: "networkidle" });
     await mobilePage.locator("#grid .card").first().waitFor();
-    await mobilePage.screenshot({ path: path.join(OUT, "mobile-home.png"), fullPage: true });
+    await mobilePage.screenshot({ path: path.join(OUT, "mobile-home.png"), fullPage: false });
 
     await check("mobile has no horizontal overflow and shows all primary homepage sections", async () => {
       noOverflow(await mobilePage.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth })));
@@ -233,7 +236,7 @@ function noOverflow(metrics) {
       await mobilePage.locator("#grid .card").filter({ hasText: "Alpha Desktop" }).click();
       assert.equal(await mobilePage.locator("#detail").isVisible(), true);
       noOverflow(await mobilePage.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth })));
-      await mobilePage.screenshot({ path: path.join(OUT, "mobile-download-details.png"), fullPage: true });
+      await mobilePage.screenshot({ path: path.join(OUT, "mobile-download-details.png"), fullPage: false });
       await mobilePage.locator("#detail .x").click();
     });
 
