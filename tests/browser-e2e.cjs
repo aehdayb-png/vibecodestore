@@ -192,6 +192,10 @@ function noOverflow(metrics) {
       const primary = page.locator("#detail .btn.big");
       assert.equal(await primary.count(), 1);
       assert.equal(await primary.getAttribute("title"), "alpha-win-x64.exe");
+      const detailIcon = page.locator("#detail .detail-heading img");
+      assert.equal(await detailIcon.count(), 1);
+      assert.ok(await detailIcon.evaluate((image) => image.complete && image.naturalWidth > 0));
+      assert.equal(await detailIcon.getAttribute("alt"), "");
       const titleLayout = await page.locator("#detail .detail-heading").evaluate((row) => {
         const image = row.querySelector("img").getBoundingClientRect();
         const title = row.querySelector("h2").getBoundingClientRect();
