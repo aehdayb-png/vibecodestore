@@ -62,7 +62,7 @@ function app(id, today, downloads = []) {
   };
 }
 
-function createHarness(catalog) {
+function createHarness(catalog, hash = "") {
   const elements = new Map();
   for (const id of ids) elements.set(id, new FakeElement("div", id));
   const getElementById = (id) => {
@@ -81,7 +81,7 @@ function createHarness(catalog) {
     window: null,
     navigator: { userAgent: "Windows NT 10.0" },
     localStorage: { getItem: () => null, setItem: () => {} },
-    location: { hash: "", origin: "https://vibecodestore.net", pathname: "/", search: "" },
+    location: { hash, origin: "https://vibecodestore.net", pathname: "/", search: "" },
     history: { replaceState: () => {} },
     addEventListener: () => {},
     fetch: async () => ({ ok: true, json: async () => catalog }),
@@ -99,9 +99,11 @@ function createHarness(catalog) {
 }
 
 const downloads = [{ platform: "Windows", name: "sample-win64.exe", size: 1024, url: "https://example.test/sample.exe" }];
+const alternative = { ...app("sample/alternative", 1, downloads), description: "An open-source Alternative to Notion" };
 const catalog = {
   generated: "2027-01-01T00:00:00Z",
-  apps: [app("sample/hot", 25, downloads), app("sample/warm", 4, downloads), app("sample/source-only", null)]
+  apps: [app("sample/hot", 25, downloads), app("sample/warm", 4, downloads),
+    app("sample/source-only", null), alternative]
 };
 
 async function readyHarness() {
@@ -113,8 +115,8 @@ async function readyHarness() {
 test("actual homepage app starts with install-only unchecked and includes source-only projects", async () => {
   const { sandbox, get } = await readyHarness();
   assert.equal(get("ready").checked, false);
-  assert.equal(sandbox.shown.length, 3);
-  assert.equal(get("grid").children.length, 3);
+  assert.equal(sandbox.shown.length, 4);
+  assert.equal(get("grid").children.length, 4);
   assert.equal((typeof get("surprise").onclick === "function"), true);
 });
 
@@ -128,7 +130,7 @@ test("actual View all trending click filters the list and toggles back to all ap
   assert.equal(get("view-trending").textContent, "View all apps →");
 
   get("view-trending").onclick({ preventDefault() {} });
-  assert.deepEqual(Array.from(sandbox.shown, (item) => item.id), ["sample/hot", "sample/warm", "sample/source-only"]);
+  assert.deepEqual(Array.from(sandbox.shown, (item) => item.id), ["sample/hot", "sample/warm", "sample/source-only", "sample/alternative"]);
   assert.equal(get("sort").value, "week");
   assert.equal(get("listing-title").textContent, "Discover projects");
   assert.equal(get("view-trending").textContent, "View all trending →");
@@ -146,6 +148,38 @@ test("Surprise Me opens a random installable project from the current result set
   get("surprise").onclick();
   assert.equal(get("detail").open, true);
   assert.equal(get("detail").children.some((child) => child.className === "heart"), true);
+});
+
+
+test("search and Alternatives category narrow the actual rendered result set", async () => {
+  const { sandbox, get } = await readyHarness();
+  get("q").value = "warm";
+  get("q").dispatch("input");
+  assert.deepEqual(Array.from(sandbox.shown, (item) => item.id), ["sample/warm"]);
+
+  get("q").value = "";
+  get("q").dispatch("input");
+  get("categories").children[1].onclick();
+  assert.deepEqual(Array.from(sandbox.shown, (item) => item.id), ["sample/alternative"]);
+});
+
+test("Saved only includes apps saved from the real detail dialog", async () => {
+  const { sandbox, get } = await readyHarness();
+  get("grid").children[0].onclick();
+  assert.equal(get("detail").open, true);
+  const saveButton = get("detail").children.find((child) => child.className === "heart");
+  assert.ok(saveButton);
+  saveButton.onclick();
+  get("saved").checked = true;
+  get("saved").dispatch("input");
+  assert.deepEqual(Array.from(sandbox.shown, (item) => item.id), ["sample/hot"]);
+});
+
+test("shared app deep links open the matching detail dialog after catalog load", async () => {
+  const { get } = createHarness({ generated: catalog.generated, apps: catalog.apps }, "#app=sample/warm");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(get("detail").open, true);
+  assert.equal(get("detail").children.find((child) => child.tagName === "H2").textContent, "warm");
 });
 
 test("show more continues pagination beyond the first 120 projects", async () => {
