@@ -194,7 +194,7 @@ test("shared app deep links open the matching detail dialog after catalog load",
   const { get } = createHarness({ generated: catalog.generated, apps: catalog.apps }, "#app=sample/warm");
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(get("detail").open, true);
-  assert.equal(get("detail").children.find((child) => child.tagName === "H2").textContent, "warm");
+  assert.equal(get("detail").children.find((child) => child.className === "detail-heading").children.find((child) => child.tagName === "H2").textContent, "warm");
 });
 
 
@@ -214,14 +214,14 @@ test("detail dialog places the catalog icon next to the app name and safely fall
   await new Promise((resolve) => setImmediate(resolve));
   const fallbackHeading = second.get("detail").children.find((child) => child.className === "detail-heading");
   const fallbackIcon = fallbackHeading.children[0];
-  assert.match(fallbackIcon.src, /^data:image\\/svg\\+xml,/);
+  assert.ok(fallbackIcon.src.startsWith("data:image/svg+xml,"));
 
   const broken = { ...withIcon, id: "sample/broken-icon", name: "Broken Icon" };
   const third = createHarness({ generated: catalog.generated, apps: [broken] });
   await new Promise((resolve) => setImmediate(resolve));
   const brokenIcon = third.get("detail").children.find((child) => child.className === "detail-heading").children[0];
   brokenIcon.onerror({ target: brokenIcon });
-  assert.match(brokenIcon.src, /^data:image\\/svg\\+xml,/);
+  assert.ok(brokenIcon.src.startsWith("data:image/svg+xml,"));
   assert.equal(brokenIcon.onerror, null);
 });
 
