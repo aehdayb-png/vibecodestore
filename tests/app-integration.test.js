@@ -55,7 +55,7 @@ class FakeElement {
 function app(id, today, downloads = []) {
   return {
     id, name: id.split("/")[1], author: id.split("/")[0],
-    description: "Sample project " + id, stars: 100, today, week: 20, month: 40,
+    description: "Sample project " + id, icon: "https://example.test/icons/" + id.replace("/", "-") + ".svg", stars: 100, today, week: 20, month: 40,
     added: "2026-01-01T00:00:00Z", updated: "2026-01-02T00:00:00Z",
     category: "Developer Tools", license: "MIT", repo: "https://github.com/" + id,
     source: "https://github.com/" + id + "/archive/HEAD.zip", web: null,
@@ -161,7 +161,7 @@ test("Surprise Me opens an installable project from the current filtered result 
   get("q").dispatch("input");
   get("surprise").onclick();
   assert.equal(get("detail").open, true);
-  assert.equal(get("detail").children.find((child) => child.tagName === "H2").textContent, "warm");
+  assert.equal(get("detail").children.find((child) => child.className === "detail-heading").children.find((child) => child.tagName === "H2").textContent, "warm");
   assert.equal(get("detail").children.some((child) => child.className === "heart"), true);
 });
 
@@ -195,6 +195,34 @@ test("shared app deep links open the matching detail dialog after catalog load",
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(get("detail").open, true);
   assert.equal(get("detail").children.find((child) => child.tagName === "H2").textContent, "warm");
+});
+
+
+test("detail dialog places the catalog icon next to the app name and safely falls back", async () => {
+  const withIcon = app("sample/icon-app", 2, downloads);
+  const first = createHarness({ generated: catalog.generated, apps: [withIcon] });
+  await new Promise((resolve) => setImmediate(resolve));
+  const heading = first.get("detail").children.find((child) => child.className === "detail-heading");
+  assert.ok(heading);
+  assert.equal(heading.children[0].className, "detail-app-icon");
+  assert.equal(heading.children[0].src, withIcon.icon);
+  assert.equal(heading.children[1].tagName, "H2");
+  assert.equal(heading.children[1].textContent, withIcon.name);
+
+  const withoutIcon = { ...withIcon, id: "sample/no-icon", name: "No Icon", icon: null };
+  const second = createHarness({ generated: catalog.generated, apps: [withoutIcon] });
+  await new Promise((resolve) => setImmediate(resolve));
+  const fallbackHeading = second.get("detail").children.find((child) => child.className === "detail-heading");
+  const fallbackIcon = fallbackHeading.children[0];
+  assert.match(fallbackIcon.src, /^data:image\\/svg\\+xml,/);
+
+  const broken = { ...withIcon, id: "sample/broken-icon", name: "Broken Icon" };
+  const third = createHarness({ generated: catalog.generated, apps: [broken] });
+  await new Promise((resolve) => setImmediate(resolve));
+  const brokenIcon = third.get("detail").children.find((child) => child.className === "detail-heading").children[0];
+  brokenIcon.onerror({ target: brokenIcon });
+  assert.match(brokenIcon.src, /^data:image\\/svg\\+xml,/);
+  assert.equal(brokenIcon.onerror, null);
 });
 
 test("Mac builds with ambiguous CPU architecture offer versions instead of a guessed default", async () => {
