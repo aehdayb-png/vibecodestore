@@ -153,10 +153,13 @@ test("Ready-to-install filter still narrows source-only projects when activated"
   assert.deepEqual(Array.from(sandbox.shown, (item) => item.id), ["sample/hot", "sample/warm"]);
 });
 
-test("Surprise Me opens a random installable project from the current result set", async () => {
+test("Surprise Me opens an installable project from the current filtered result set", async () => {
   const { get } = await readyHarness();
+  get("q").value = "warm";
+  get("q").dispatch("input");
   get("surprise").onclick();
   assert.equal(get("detail").open, true);
+  assert.equal(get("detail").children.find((child) => child.tagName === "H2").textContent, "warm");
   assert.equal(get("detail").children.some((child) => child.className === "heart"), true);
 });
 
