@@ -38,6 +38,8 @@ class HomepageTest(unittest.TestCase):
         cls.parser.feed(cls.html)
         with open(os.path.join(SITE, "app.js"), encoding="utf-8") as f:
             cls.js = f.read()
+        with open(os.path.join(SITE, "style.css"), encoding="utf-8") as f:
+            cls.css = f.read()
 
     def test_ready_to_install_is_unchecked_by_default(self):
         attrs = self.parser.inputs["ready"]
@@ -61,10 +63,15 @@ class HomepageTest(unittest.TestCase):
         for expected in ("week", "added", "today", "month", "social", "stars", "updated"):
             self.assertIn(expected, values)
 
-    def test_daily_trending_uses_catalog_today_metric(self):
-        self.assertIn("function renderTrending()", self.js)
-        self.assertIn("a.today", self.js)
-        self.assertIn('renderTrending();', self.js)
+    def test_daily_trending_uses_catalog_view_module(self):
+        self.assertLess(self.html.index('<script src="catalog-view.js"></script>'),
+                        self.html.index('<script src="app.js"></script>'))
+        self.assertIn("VibeCatalogView.trendingApps(apps)", self.js)
+        self.assertIn("trendingMode.apply(pool)", self.js)
+        self.assertIn("trendingMode.toggle()", self.js)
+
+    def test_about_and_generated_app_pages_keep_a_readable_column(self):
+        self.assertRegex(self.css, r"\\.about\\s*\\{[^}]*max-width:\\s*760px")
 
 
 if __name__ == "__main__":
