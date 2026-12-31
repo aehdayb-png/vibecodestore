@@ -88,7 +88,8 @@ function noOverflow(metrics) {
     await page.locator("#grid .card").first().waitFor();
 
     await check("desktop loads catalog, Trending Today and featured app", async () => {
-      assert.equal(await page.locator("#grid .card").count(), apps.length);
+      assert.equal(await page.locator("#grid .card").count(), 120);
+      assert.equal(await page.locator("#more").isVisible(), true);
       assert.equal(await page.locator("#trend-list .trend-item").count(), 3);
       assert.equal(await page.locator("#featured .hero").count(), 1);
       assert.equal(await page.locator("#ready").isChecked(), false);
@@ -110,7 +111,10 @@ function noOverflow(metrics) {
       assert.match(await page.locator("#grid").innerText(), /Alpha Desktop[\s\S]*Beta Notes[\s\S]*Gamma Viewer/);
       await page.locator("#view-trending").click();
       assert.equal(await page.locator("#listing-title").innerText(), "Discover projects");
+      assert.equal(await page.locator("#grid .card").count(), 120);
+      await page.locator("#more").click();
       assert.equal(await page.locator("#grid .card").count(), apps.length);
+      assert.equal(await page.locator("#more").isVisible(), false);
     });
 
     await check("search, install-only and Alternatives category work in browser", async () => {
@@ -153,9 +157,10 @@ function noOverflow(metrics) {
       assert.equal(await primary.getAttribute("title"), "alpha-win-x64.exe");
       await page.locator("#detail summary").click();
       const versions = await page.locator("#detail details").innerText();
-      assert.match(versions, /alpha-win-arm64.exe/);
-      assert.match(versions, /alpha-linux-x86_64.AppImage/);
-      assert.doesNotMatch(versions, /alpha-win-x64.exe/, "the selected primary build must not be duplicated under Other versions");
+      assert.ok(await page.locator('#detail details .btn[title="alpha-win-arm64.exe"]').count());
+      assert.ok(await page.locator('#detail details .btn[title="alpha-linux-x86_64.AppImage"]').count());
+      assert.equal(await page.locator('#detail details .btn[title="alpha-win-x64.exe"]').count(), 0,
+        "the selected primary build must not be duplicated under Other versions");
       await page.screenshot({ path: path.join(OUT, "desktop-download-details.png"), fullPage: true });
       await page.locator("#detail .x").click();
     });
@@ -186,8 +191,8 @@ function noOverflow(metrics) {
       assert.equal(await macPage.locator("#detail .btn.big").count(), 0);
       assert.equal(await macPage.locator("#detail .os").count(), 1);
       assert.match(await macPage.locator("#detail .actions").innerText(), /could not identify the CPU architecture/i);
-      assert.match(await macPage.locator("#detail .actions").innerText(), /gamma-macos-x64.dmg/);
-      assert.match(await macPage.locator("#detail .actions").innerText(), /gamma-macos-arm64.dmg/);
+      assert.ok(await macPage.locator('#detail .os .btn[title="gamma-macos-x64.dmg"]').count());
+      assert.ok(await macPage.locator('#detail .os .btn[title="gamma-macos-arm64.dmg"]').count());
       await macPage.screenshot({ path: path.join(OUT, "mac-manual-downloads.png"), fullPage: true });
     });
     await mac.close();
