@@ -8,7 +8,8 @@
   function architectureOf(filename) {
     const name = String(filename || "").toLowerCase();
     if (/universal2?|noarch|all[-_.]?arch/.test(name)) return "universal";
-    if (/arm64|aarch64|armv[78]/.test(name)) return "arm";
+    if (/arm64|aarch64/.test(name)) return "arm64";
+    if (/armv[67]|armhf|armeabi-v7a/.test(name)) return "arm32";
     if (/x86[_-]64|amd64|x64|win64/.test(name)) return "x64";
     if (/i[3-6]86|win32|(?:^|[-_.])x86(?:[-_.]|$)/.test(name)) return "x86";
     return "unknown";
@@ -16,7 +17,8 @@
 
   function detectedArchitecture(userAgent) {
     const ua = String(userAgent || "").toLowerCase();
-    if (/arm64|aarch64|armv[78]/.test(ua)) return "arm";
+    if (/arm64|aarch64|arm64-v8a/.test(ua)) return "arm64";
+    if (/armv[67]|armhf|armeabi-v7a/.test(ua)) return "arm32";
     if (/x86[_-]64|amd64|x64|win64/.test(ua)) return "x64";
     if (/i[3-6]86|win32/.test(ua)) return "x86";
     return null;
