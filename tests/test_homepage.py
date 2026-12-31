@@ -17,19 +17,6 @@ class HomepageParser(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         element_id = attrs.get("id")
-        if element_id:
-            self.elements.append((tag, element_id, attrs))
-        if tag == "input" and element_id:
-            self.inputs[element_id] = attrs
-        if tag == "option":
-            self.options.setdefault(self._select_id, []).append(attrs.get("value"))
-
-    def handle_startendtag(self, tag, attrs):
-        self.handle_starttag(tag, attrs)
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        element_id = attrs.get("id")
         if tag == "select":
             self._select_id = element_id
         if element_id:
@@ -38,6 +25,9 @@ class HomepageParser(HTMLParser):
             self.inputs[element_id] = attrs
         if tag == "option":
             self.options.setdefault(getattr(self, "_select_id", None), []).append(attrs.get("value"))
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
 
 
 class HomepageTest(unittest.TestCase):
