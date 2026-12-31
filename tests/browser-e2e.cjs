@@ -95,7 +95,7 @@ function noOverflow(metrics) {
       assert.equal(await page.locator("#surprise").count(), 1);
       noOverflow(await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth })));
     });
-    await page.screenshot({ path: path.join(OUT, "desktop-home.png"), fullPage: true });
+    await page.screenshot({ path: path.join(OUT, "desktop-home.png"), fullPage: false });
 
     await check("Trending Today opens a filtered view and toggles back to all apps", async () => {
       await page.locator("#q").fill("this stale query should disappear");
@@ -155,6 +155,7 @@ function noOverflow(metrics) {
       const versions = await page.locator("#detail details").innerText();
       assert.match(versions, /alpha-win-arm64.exe/);
       assert.match(versions, /alpha-linux-x86_64.AppImage/);
+      assert.doesNotMatch(versions, /alpha-win-x64.exe/, "the selected primary build must not be duplicated under Other versions");
       await page.screenshot({ path: path.join(OUT, "desktop-download-details.png"), fullPage: true });
       await page.locator("#detail .x").click();
     });
