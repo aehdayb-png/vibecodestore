@@ -210,6 +210,7 @@ test("Mac builds with ambiguous CPU architecture offer versions instead of a gue
   assert.ok(actions);
   assert.equal(actions.children.some((child) => child.className === "btn big"), false);
   assert.equal(actions.children.filter((child) => child.className === "os").length, 1);
+  assert.equal(actions.children.some((child) => child.textContent.includes("could not identify the CPU architecture")), true);
 });
 
 test("show more continues pagination beyond the first 120 projects", async () => {
