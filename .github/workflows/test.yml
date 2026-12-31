@@ -1,6 +1,7 @@
 name: Test
 on:
-  pull_request:
+  push:
+    branches: [design/full-feature-preserving-homepage]
   workflow_dispatch:
 permissions:
   contents: read
