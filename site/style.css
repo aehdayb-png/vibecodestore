@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 2000px; background: radial-gradient(ellipse at 75% -20%, #1a3152 0, transparent 38%), var(--bg); color: var(--fg); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color: var(--accent); text-decoration: none; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; border: 1px solid #2c3647; border-radius: 8px; padding: 8px 10px; background: var(--card); }
 button { cursor: pointer; }
 .topbar { min-height: 76px; display: flex; align-items: center; gap: 24px; padding: 11px 28px; border-bottom: 1px solid #263449; position: sticky; top: 0; z-index: 5; background: rgba(13,18,28,.96); backdrop-filter: blur(16px); }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 250px; color: var(--fg); font-size: 22px; font-weight: 780; letter-spacing: -.7px; }
@@ -112,6 +112,7 @@ details summary { color: var(--dim); }
   .layout { display: block; }
   aside { display: none; padding: 14px; border: 0; background: #121b29; }
   aside.open { display: block; }
+  #categories { flex-direction: row; flex-wrap: wrap; }
   .content { padding: 14px 12px 34px; }
   #trending { padding: 12px; margin-bottom: 14px; }
   .trending-head { align-items: flex-start; gap: 8px; }
