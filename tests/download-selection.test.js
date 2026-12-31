@@ -8,7 +8,9 @@ const {
 
 test("architectureOf recognizes universal, ARM, x64, x86 and unknown asset names", () => {
   assert.equal(architectureOf("app-universal2.dmg"), "universal");
-  assert.equal(architectureOf("app-aarch64.AppImage"), "arm");
+  assert.equal(architectureOf("app-aarch64.AppImage"), "arm64");
+  assert.equal(architectureOf("app-armv7.apk"), "arm32");
+  assert.equal(architectureOf("app-armv8.apk"), "unknown");
   assert.equal(architectureOf("app-win64.exe"), "x64");
   assert.equal(architectureOf("app-i686.deb"), "x86");
   assert.equal(architectureOf("app-setup.exe"), "unknown");
@@ -16,7 +18,9 @@ test("architectureOf recognizes universal, ARM, x64, x86 and unknown asset names
 
 test("detectedArchitecture only returns architectures explicitly present in the user agent", () => {
   assert.equal(detectedArchitecture("Windows NT 10.0; Win64; x64"), "x64");
-  assert.equal(detectedArchitecture("Windows NT 10.0; ARM64"), "arm");
+  assert.equal(detectedArchitecture("Windows NT 10.0; ARM64"), "arm64");
+  assert.equal(detectedArchitecture("Android 10; armv7l"), "arm32");
+  assert.equal(detectedArchitecture("Android 14; arm64-v8a"), "arm64");
   assert.equal(detectedArchitecture("Windows NT 10.0; Win32"), "x86");
   assert.equal(detectedArchitecture("Macintosh; Intel Mac OS X 10_15_7"), null);
   assert.equal(detectedArchitecture("Mozilla/5.0 (X11; Linux x86_64)"), "x64");
@@ -56,6 +60,15 @@ test("bestFile filters debug/symbols and prefers normal installer formats for ne
     { platform: "Windows", name: "app-setup.exe" }
   ];
   assert.equal(bestFile(builds, "Windows", "Windows NT 10.0").name, "app-setup.exe");
+});
+
+test("bestFile distinguishes 32-bit ARM from ARM64 packages", () => {
+  const builds = [
+    { platform: "Android", name: "app-arm64-v8a.apk" },
+    { platform: "Android", name: "app-armeabi-v7a.apk" }
+  ];
+  assert.equal(bestFile(builds, "Android", "Android 10; armv7l").name, "app-armeabi-v7a.apk");
+  assert.equal(bestFile(builds, "Android", "Android 14; arm64-v8a").name, "app-arm64-v8a.apk");
 });
 
 test("bestFile does not select an asset for another operating system", () => {
