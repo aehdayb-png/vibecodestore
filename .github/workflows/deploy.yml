@@ -26,6 +26,19 @@ jobs:
       - run: node --check site/app.js
       - run: node --test tests/*.test.js
       - run: python -m unittest discover -s tests
+      # Browser smoke tests gate a merge/manual deployment; scheduled catalog refreshes stay lightweight.
+      - if: github.event_name != 'schedule'
+        run: npm install --no-save --no-package-lock playwright
+      - if: github.event_name != 'schedule'
+        run: npx playwright install --with-deps chromium
+      - if: github.event_name != 'schedule'
+        run: node tests/browser-e2e.cjs
+      - if: failure() && github.event_name != 'schedule'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vibecodestore-deploy-browser-qa
+          path: artifacts/
+          if-no-files-found: ignore
       - run: python scripts/crawl.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
