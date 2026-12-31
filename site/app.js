@@ -58,7 +58,7 @@ function letterIcon(name) {
     `<text x="32" y="43" font-family="sans-serif" font-size="32" font-weight="700" text-anchor="middle" fill="#fff">${letter}</text></svg>`;
   return "data:image/svg+xml," + encodeURIComponent(svg);
 }
-const icon = (a) => el("img", { src: a.icon, alt: "", loading: "lazy", onerror: (e) => { e.target.onerror = null; e.target.src = letterIcon(a.name); } });
+const icon = (a, className = "") => el("img", { src: a.icon || letterIcon(a.name), alt: "", loading: "lazy", className, onerror: (e) => { e.target.onerror = null; e.target.src = letterIcon(a.name); } });
 const stats = (a) => `★ ${a.stars.toLocaleString("en")}` + (a.week ? ` · +${a.week.toLocaleString("en")} this week` : a.today ? ` · +${a.today.toLocaleString("en")} today` : a.month ? ` · +${a.month.toLocaleString("en")} this month` : "");
 const size = (n) => (n / 1048576).toFixed(1) + " MB";
 
@@ -109,7 +109,9 @@ function show(a) {
   const close = el("button", { textContent: "Close", onclick: () => $("detail").close() });
   $("detail").replaceChildren(...[
     el("button", { className: "x", textContent: "✕", ariaLabel: "Close", onclick: () => $("detail").close() }),
-    el("h2", { textContent: a.name }),
+    el("div", { className: "detail-heading" },
+      icon(a, "detail-app-icon"),
+      el("h2", { textContent: a.name })),
     el("p", { className: "meta", textContent: `by ${a.author} · ${stats(a)} · ${a.license || "no license"}` }),
     heart,
     warnings(a).length && el("p", { className: "caution", textContent: `Take care: ${warnings(a).join(", ").toLowerCase()}.` }),
