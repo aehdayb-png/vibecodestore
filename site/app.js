@@ -225,14 +225,15 @@ function render() {
   $("grid").replaceChildren(...list.slice(0, limit).map((a) =>
     el("button", { className: "card", onclick: () => show(a) },
       icon(a),
-      el("strong", { textContent: `${saved.has(a.id) ? "♥ " : ""}${a.name}` }),
-      isNew(a) && el("span", { className: "new", textContent: "NEW" }),
-      el("span", { className: "meta", textContent: `${stats(a)} · ${a.category}` }),
-      alternativeTo(a) && el("span", { className: "meta", textContent: `Alternative to ${alternativeTo(a)}` }),
-      warnings(a).length && el("span", { className: "caution", textContent: warnings(a).join(" · ") }),
-      el("span", { className: a.downloads.length ? "badge ready" : "badge", textContent: badge(a) }),
-      el("span", { className: "desc", textContent: a.description }),
-      a.buzz && el("span", { className: "meta", textContent: `Talked about on ${a.buzz.source}` }))));
+      el("span", { className: "card-content" },
+        el("strong", { textContent: (saved.has(a.id) ? "♥ " : "") + a.name }),
+        isNew(a) && el("span", { className: "new", textContent: "NEW" }),
+        el("span", { className: "meta", textContent: stats(a) + " · " + a.category }),
+        alternativeTo(a) && el("span", { className: "meta", textContent: "Alternative to " + alternativeTo(a) }),
+        warnings(a).length && el("span", { className: "caution", textContent: warnings(a).join(" · ") }),
+        el("span", { className: a.downloads.length ? "badge ready" : "badge", textContent: badge(a) }),
+        el("span", { className: "desc", textContent: a.description }),
+        a.buzz && el("span", { className: "meta", textContent: "Talked about on " + a.buzz.source }))));
 }
 
 $("surprise").onclick = () => {
