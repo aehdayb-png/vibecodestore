@@ -30,6 +30,9 @@ const apps = [
   app("qa/gamma", "Gamma Viewer", 35, "A universal media viewer with desktop releases.", "Video & Photo", [
     file("macOS", "gamma-macos-x64.dmg"), file("macOS", "gamma-macos-arm64.dmg")
   ]),
+  app("qa/android", "Android Utility", null, "Android app with 32-bit and 64-bit ARM packages.", "Mobile Tools", [
+    file("Android", "android-armeabi-v7a.apk"), file("Android", "android-arm64-v8a.apk")
+  ]),
   app("qa/source-only", "Source Only Tool", null, "A source-only development library.", "Developer Tools"),
   app("qa/web-only", "Web Only", null, "A browser-based tool with no installer.", "Productivity")
 ];
@@ -233,6 +236,19 @@ function noOverflow(metrics) {
       await macPage.screenshot({ path: path.join(OUT, "mac-manual-downloads.png"), fullPage: false });
     });
     await mac.close();
+
+    const androidUA = "Mozilla/5.0 (Linux; Android 10; armv7l) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36";
+    const android = await browser.newContext({ viewport: { width: 412, height: 915 }, userAgent: androidUA });
+    const androidPage = await android.newPage();
+    await androidPage.goto(base + "/#app=qa/android", { waitUntil: "networkidle" });
+    await check("32-bit Android user-agent selects ARMv7 APK, not ARM64", async () => {
+      assert.equal(await androidPage.locator("#detail").isVisible(), true);
+      assert.equal(await androidPage.locator("#detail .btn.big").getAttribute("title"), "android-armeabi-v7a.apk");
+      assert.match(await androidPage.locator("#detail .actions").innerText(), /32-bit ARM devices/);
+      await androidPage.locator("#detail summary").click();
+      assert.ok(await androidPage.locator('#detail details .btn[title="android-arm64-v8a.apk"]').count());
+    });
+    await android.close();
 
     const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, deviceScaleFactor: 1, userAgent: winUA });
     const mobilePage = await mobile.newPage();
