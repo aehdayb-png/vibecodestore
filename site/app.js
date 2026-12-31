@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 let apps = [];
 let category = "";
 let note = "";
+let catalogGenerated = "";
 const ALT = "@alt";  // sidebar entry that is not a category
 let limit = 120;  // cards shown before "Show more"
 
@@ -148,7 +149,39 @@ function openFromLink() {
 }
 $("detail").addEventListener("close", () => history.replaceState(null, "", location.pathname + location.search));
 addEventListener("hashchange", openFromLink);
+$("view-trending").onclick = (event) => {
+  event.preventDefault();
+  $("sort").value = "today";
+  category = "";
+  limit = 120;
+  render();
+  $("grid").scrollIntoView({ behavior: "smooth", block: "start" });
+};
 $("filters").onclick = () => document.querySelector("aside").classList.toggle("open");
+
+function renderTrending() {
+  // GitHub Trending's daily star gain is already in catalog.json as "today".
+  // Keep this strip independent from the visitor's active category and filters.
+  const top = apps.filter((a) => Number.isFinite(a.today) && a.today > 0)
+    .sort((a, b) => b.today - a.today || b.stars - a.stars)
+    .slice(0, 3);
+  $("trend-list").replaceChildren(...top.map((a, index) => {
+    const item = el("button", { className: "trend-item", type: "button", onclick: () => show(a) },
+      el("span", { className: "trend-rank", textContent: `#${index + 1}` }),
+      icon(a),
+      el("span", { className: "trend-copy" },
+        el("strong", { textContent: a.name }),
+        el("span", { textContent: a.description || "Open-source project" })),
+      el("span", { className: "trend-growth" },
+        el("strong", { textContent: `↑ +${a.today.toLocaleString("en")}` }),
+        el("small", { textContent: "stars today" })));
+    return item;
+  }));
+  $("trending-updated").textContent = catalogGenerated
+    ? `Updated ${new Date(catalogGenerated).toLocaleString("en-GB")}`
+    : "Daily GitHub activity";
+  $("trending").hidden = top.length === 0;
+}
 
 function renderCategories(pool) {
   const counts = {};
@@ -205,7 +238,9 @@ fetch("catalog.json")
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then((c) => {
     apps = c.apps;
+    catalogGenerated = c.generated || "";
     note = ` · updated ${new Date(c.generated).toLocaleString("en-GB")}` + (c.backup ? " · GitHub trending unavailable" : "");
+    renderTrending();
     render();
     openFromLink();
   })
