@@ -97,6 +97,7 @@ function downloadGroups(a) {
 function show(a) {
   const best = bestFile(a);
   const groups = downloadGroups(a);
+  const hasPlatformBuilds = a.downloads.some((d) => d.platform === myPlatform());
   const heart = el("button", { className: "heart" });
   const paint = () => { heart.textContent = saved.has(a.id) ? "♥ Saved" : "♡ Save"; };
   heart.onclick = () => { saved.has(a.id) ? saved.delete(a.id) : saved.add(a.id); save("saved", [...saved]); paint(); render(); };
@@ -115,6 +116,7 @@ function show(a) {
       best && el("p", { className: "meta", textContent: fileLabel(best) }),
       best && el("details", {}, el("summary", { textContent: "Other versions" }), ...groups),
       ...(best ? [] : groups),
+      !best && hasPlatformBuilds && el("p", { className: "meta", textContent: "Choose the version matching your device. Your browser could not identify the CPU architecture with enough confidence to select one automatically." }),
       a.web && link(a.web, "Visit website", "btn alt"),
       link(a.source, "Download source code (ZIP)", a.downloads.length ? "btn alt" : "btn")),
     !a.downloads.length && el("p", { className: "meta", textContent: "No ready installer. The ZIP is source code and needs setup before it runs." }),
