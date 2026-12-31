@@ -99,7 +99,7 @@ function createHarness(catalog, hash = "") {
 }
 
 const downloads = [{ platform: "Windows", name: "sample-win64.exe", size: 1024, url: "https://example.test/sample.exe" }];
-const alternative = { ...app("sample/alternative", 1, downloads), description: "An open-source Alternative to Notion" };
+const alternative = { ...app("sample/alternative", 1), description: "An open-source Alternative to Notion" };
 const catalog = {
   generated: "2027-01-01T00:00:00Z",
   apps: [app("sample/hot", 25, downloads), app("sample/warm", 4, downloads),
@@ -124,7 +124,7 @@ test("actual View all trending click filters the list and toggles back to all ap
   const { sandbox, get } = await readyHarness();
   get("view-trending").onclick({ preventDefault() {} });
 
-  assert.deepEqual(Array.from(sandbox.shown, (item) => item.id), ["sample/hot", "sample/warm"]);
+  assert.deepEqual(Array.from(sandbox.shown, (item) => item.id), ["sample/hot", "sample/warm", "sample/alternative"]);
   assert.equal(get("sort").value, "today");
   assert.equal(get("listing-title").textContent, "Trending today");
   assert.equal(get("view-trending").textContent, "View all apps →");
