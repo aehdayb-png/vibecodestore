@@ -122,8 +122,18 @@ test("actual homepage app starts with install-only unchecked and includes source
 
 test("actual View all trending click filters the list and toggles back to all apps", async () => {
   const { sandbox, get } = await readyHarness();
+  get("q").value = "this query should be cleared";
+  get("platform").value = "macOS";
+  get("ready").checked = true;
+  get("new").checked = true;
+  get("saved").checked = true;
   get("view-trending").onclick({ preventDefault() {} });
 
+  assert.equal(get("q").value, "");
+  assert.equal(get("platform").value, "");
+  assert.equal(get("ready").checked, false);
+  assert.equal(get("new").checked, false);
+  assert.equal(get("saved").checked, false);
   assert.deepEqual(Array.from(sandbox.shown, (item) => item.id), ["sample/hot", "sample/warm", "sample/alternative"]);
   assert.equal(get("sort").value, "today");
   assert.equal(get("listing-title").textContent, "Trending today");
