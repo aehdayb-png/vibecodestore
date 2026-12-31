@@ -81,11 +81,11 @@ function bestFile(a) {
 }
 
 // One section per system, the visitor's own system first, common PCs before ARM.
-function downloadGroups(a) {
+function downloadGroups(a, selected = null) {
   const mine = myPlatform();
   const order = ["Windows", "macOS", "Linux", "Android"].sort((x, y) => (y === mine) - (x === mine));
   return order.map((platform) => {
-    const files = a.downloads.filter((d) => d.platform === platform)
+    const files = a.downloads.filter((d) => d.platform === platform && d !== selected)
       .sort((x, y) => (/arm64|aarch64/i.test(x.name) - /arm64|aarch64/i.test(y.name)) * (platform === "macOS" ? -1 : 1));
     if (!files.length) return null;
     return el("section", { className: "os" },
@@ -96,7 +96,8 @@ function downloadGroups(a) {
 
 function show(a) {
   const best = bestFile(a);
-  const groups = downloadGroups(a);
+  // When a primary build is selected, do not repeat it inside "Other versions".
+  const groups = downloadGroups(a, best);
   const hasPlatformBuilds = a.downloads.some((d) => d.platform === myPlatform());
   const heart = el("button", { className: "heart" });
   const paint = () => { heart.textContent = saved.has(a.id) ? "♥ Saved" : "♡ Save"; };
