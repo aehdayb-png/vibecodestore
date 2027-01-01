@@ -192,6 +192,18 @@ function noOverflow(metrics) {
       const primary = page.locator("#detail .btn.big");
       assert.equal(await primary.count(), 1);
       assert.equal(await primary.getAttribute("title"), "alpha-win-x64.exe");
+      const detailIcon = page.locator("#detail .detail-heading img");
+      assert.equal(await detailIcon.count(), 1);
+      assert.ok(await detailIcon.evaluate((image) => image.complete && image.naturalWidth > 0));
+      assert.equal(await detailIcon.getAttribute("alt"), "");
+      const titleLayout = await page.locator("#detail .detail-heading").evaluate((row) => {
+        const image = row.querySelector("img").getBoundingClientRect();
+        const title = row.querySelector("h2").getBoundingClientRect();
+        return { imageRight: image.right, titleLeft: title.left, imageCenter: image.top + image.height / 2, titleCenter: title.top + title.height / 2 };
+      });
+      assert.ok(titleLayout.imageRight <= titleLayout.titleLeft, "detail icon should sit immediately left of the app name");
+      assert.ok(Math.abs(titleLayout.imageCenter - titleLayout.titleCenter) < 3, "detail icon and app name should be vertically aligned");
+      assert.ok(await page.locator("#detail .detail-heading img").evaluate((image) => image.complete && image.naturalWidth > 0));
       await page.locator("#detail summary").click();
       const versions = await page.locator("#detail details").innerText();
       assert.ok(await page.locator('#detail details .btn[title="alpha-win-arm64.exe"]').count());
@@ -230,6 +242,8 @@ function noOverflow(metrics) {
       assert.equal(await macPage.locator("#detail").isVisible(), true);
       assert.equal(await macPage.locator("#detail .btn.big").count(), 0);
       assert.equal(await macPage.locator("#detail .os").count(), 1);
+      assert.equal(await macPage.locator("#detail .detail-heading img").count(), 1);
+      assert.ok(await macPage.locator("#detail .detail-heading img").evaluate((image) => image.complete && image.naturalWidth > 0));
       assert.match(await macPage.locator("#detail .actions").innerText(), /could not identify the CPU architecture/i);
       assert.ok(await macPage.locator('#detail .os .btn[title="gamma-macos-x64.dmg"]').count());
       assert.ok(await macPage.locator('#detail .os .btn[title="gamma-macos-arm64.dmg"]').count());
