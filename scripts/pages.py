@@ -6,6 +6,7 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_URL = "https://vibecodestore.net"
+ANALYTICS = """<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "05bfb2ae81a04e5cb98ccfb68ba41162"}'></script><!-- End Cloudflare Web Analytics -->"""
 
 
 def path_of(app_id):
@@ -57,6 +58,7 @@ def page(app):
 <p>{link(app.get("repo"), "Source code on GitHub")}</p>
 <p class="caution">Made by a third party. Not reviewed or scanned by this site. Download and run at your own risk.</p>
 <p><a href="/about.html">About and disclaimer</a></p>
+{ANALYTICS}
 </body>
 </html>
 '''
